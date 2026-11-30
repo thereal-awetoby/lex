@@ -103,7 +103,7 @@ contracts/   Solidity 0.8.24, Foundry. Mandate.sol, MandateFactory.sol, tests
 sdk/         TypeScript SDK (viem): Lex client and HSP helpers
 mcp/         MCP server for agents to check payments, spend, request exceptions and use escrow
 app/         Next.js owner console, public pages and intent relayer
-scripts/     deploy and exercise scripts
+scripts/     agent payment command and proof exercise
 docs/        threat model, HSP, SDK, receipts, demo, mainnet proofs
 ```
 
@@ -142,6 +142,10 @@ cd ../app && npm install && npm run dev
 cd ../mcp && npm install
 LEX_MANDATE_ADDRESS=0x... LEX_AGENT_PRIVATE_KEY=0x... npx tsx src/server.ts
 ```
+
+From the repository root, `npm run deploy` **broadcasts to HashKey mainnet and requests Blockscout verification**; it is not a dry run. Set `DEPLOYER_PRIVATE_KEY` securely and review the command before use. For other networks or custom RPCs, use the explicit Foundry command with the appropriate RPC and verifier rather than `npm run deploy`.
+
+For a single agent payment or a read-only preflight, see [the demo guide](docs/DEMO.md#3-an-agent-over-mcp).
 
 Environment variables are listed in `.env.example`. The app defaults to chain 177. Set `NEXT_PUBLIC_CHAIN_ID=133` for testnet and configure the corresponding deployment address and deployment block. Empty RPC/explorer overrides use the selected network's defaults. CI builds and tests the contracts and SDK, tests app funding sequencing, type-checks MCP, builds the app, and runs the proof exercise on local Anvil.
 

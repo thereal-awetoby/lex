@@ -47,6 +47,8 @@ jobs:
         run: npm install && npm run build
       - name: Test app helpers
         run: npm ci && npx tsx --test app/test/*.test.ts
+      - name: Type-check payment CLI
+        run: npx tsc --noEmit --strict --target ES2022 --module nodenext --moduleResolution nodenext --allowImportingTsExtensions --skipLibCheck scripts/agent-pay.ts scripts/agent-pay-lib.ts scripts/test/agent-pay.test.ts scripts/test/agent-pay.integration.ts
       - name: Type-check MCP
         run: npm run build -w mcp
       - name: Build app
@@ -93,6 +95,10 @@ jobs:
         run: npm ci
       - name: Test proof result writing
         run: npx tsx --test scripts/test/*.test.ts
+      - name: Test agent payment CLI on local chain
+        env:
+          HSK_RPC_URL: http://127.0.0.1:8545
+        run: npx tsx scripts/test/agent-pay.integration.ts
       - name: Proof run
         env:
           HSK_RPC_URL: http://127.0.0.1:8545

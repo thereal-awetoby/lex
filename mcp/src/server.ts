@@ -65,7 +65,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       name: "can_agent_spend",
       description: "Check an agent's binding, mandate rules, sub-cap and heartbeat without sending a transaction.",
       inputSchema: { type: "object" as const, properties: {
-        mandateId: {type: "string"}, amount: {type: "string"}, counterparty: {type: "string"},
+        mandateId: {type: "string"}, amount: {type: "string", description: "Token smallest units, e.g. 1000000 for 1 USDT or USDC.e"}, counterparty: {type: "string"},
         category: {type: "string"}, agent: {type: "string", description: "Defaults to the server agent"},
       }, required: ["mandateId", "amount", "counterparty", "category"] },
     },
@@ -88,7 +88,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         type: "object" as const,
         properties: {
           mandateId: { type: "string", description: "Mandate ID" },
-          amount: { type: "string", description: "Amount in token smallest unit (e.g. 1000000 for 1 USDC)" },
+          amount: { type: "string", description: "Amount in token smallest unit (e.g. 1000000 for 1 USDT or USDC.e)" },
           counterparty: { type: "string", description: "Counterparty address" },
           category: { type: "string", description: "Category name: compute, data, freelance, other" },
         },

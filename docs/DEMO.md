@@ -80,7 +80,7 @@ Add it to an MCP client as a stdio server with the same command and environment.
 }
 ```
 
-Use a dedicated agent key holding only the gas it needs. The configuration contains a secret: restrict file access and never commit it. Set `HSK_CHAIN_ID` and `HSK_RPC_URL` for the selected network. Amounts are strings in the token's smallest unit (`"2000000"` is 2 USDC); categories are names such as `"compute"`.
+Use a dedicated agent key holding only the gas it needs. The configuration contains a secret: restrict file access and never commit it. Set `HSK_CHAIN_ID` and `HSK_RPC_URL` for the selected network. Amounts are strings in the token's smallest unit (`"2000000"` is 2 USDT or USDC.e); categories are names such as `"compute"`.
 
 Things to ask the agent to do:
 
@@ -95,7 +95,14 @@ Things to ask the agent to do:
 
 For gasless signed payments, set a dedicated, funded `RELAYER_PRIVATE_KEY` in the app and `LEX_RELAYER_URL=https://<app>/api/relay` for MCP, then use `pay_via_relayer`. `GET /api/relay` reports configuration. The endpoint is unauthenticated: use an infrastructure rate limit and a small gas balance. The agent still needs gas for heartbeats when enabled.
 
-For a single payment from the command line, `scripts/agent-pay.mjs` lists its arguments at the top of the file.
+For a single payment from the command line, use the same `LEX_MANDATE_ADDRESS`, `LEX_AGENT_PRIVATE_KEY`, `HSK_CHAIN_ID` and `HSK_RPC_URL` as the MCP server:
+
+```bash
+npm run pay -- --mandate 1 --to 0x... --amount 0.20 --category data
+npm run pay -- --mandate 1 --to 0x... --amount 0.20 --category data --check
+```
+
+Amounts are whole tokens with at most six decimal places; the command checks that the mandate token reports six decimals. `--ref` accepts an exact bytes32 hex value or hashes text. The network defaults to chain 177; set `HSK_CHAIN_ID=133` for testnet, or explicitly set both `HSK_CHAIN_ID` and `HSK_RPC_URL` for another chain. A mismatch between configured and RPC chain IDs fails before sending. `--check` is advisory and sends no transaction: it can change before mining and a governed refusal may produce a different reason in the receipt. For a direct payment, the command prints the submitted hash, checks the mined event and receipt, and exits 0 for ALLOW, 2 for REFUSE, or 1 on error or an unverified outcome. An unbound agent cannot create a refusal receipt: the contract reverts. Keep the printed hash if confirmation fails or times out; inspect it before retrying. See `scripts/agent-pay.ts` for options.
 
 ## 4. Public pages
 
