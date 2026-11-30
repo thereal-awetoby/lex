@@ -36,6 +36,26 @@ These are Anvil's public test keys. Use them only on a local chain. Replace `<TO
 
 [MAINNET_PROOFS.md](MAINNET_PROOFS.md) lists each step. The same command with real keys and `https://mainnet.hsk.xyz` produces the mainnet proofs.
 
+### Testnet with a mock token
+
+Testnet HSK may be available from the [HashKey faucet](https://faucet.hsk.xyz/faucet); availability and limits are not guaranteed. Use dedicated test-only owner and agent keys funded with testnet HSK. This procedure is not a mainnet proof. The included `MockERC20` is **permissionlessly mintable** and has no real value; never treat it as USDT or use it in production.
+
+From `contracts/`, with Foundry and `forge-std` installed, securely set `DEPLOYER_PRIVATE_KEY` in your shell (do not paste it into chat or commit it), then:
+
+```bash
+forge script script/Deploy.s.sol --rpc-url https://testnet.hsk.xyz --broadcast \
+  --verify --verifier blockscout --verifier-url https://testnet-explorer.hskchain.net/api/
+# Record the Mandate address and confirm the deployment block from its mined receipt.
+forge create src/mocks/MockERC20.sol:MockERC20 --rpc-url https://testnet.hsk.xyz \
+  --private-key "$DEPLOYER_PRIVATE_KEY" --broadcast --constructor-args "Lex Test Dollar" tUSD 6
+cast send <TOKEN_ADDRESS> "mint(address,uint256)" <OWNER_ADDRESS> 1000000000 \
+  --rpc-url https://testnet.hsk.xyz --private-key "$DEPLOYER_PRIVATE_KEY"
+```
+
+Replace the placeholders before running; the mint creates 1,000 tUSD. Arguments containing `--private-key` can be visible to other local processes, so use a secure environment or a Foundry keystore for those commands. The deployment script reads `DEPLOYER_PRIVATE_KEY` from the environment. Verification may fail after a successful broadcast; inspect the transaction before retrying and verify separately if needed.
+
+From the repository root, set `AGENT_PRIVATE_KEY` securely, then use `HSK_RPC_URL=https://testnet.hsk.xyz`, `LEX_MANDATE_ADDRESS=<MANDATE>`, and `TOKEN_ADDRESS=<TOKEN_ADDRESS>` with `npx tsx scripts/exercise-mainnet.ts`. Its HSP cart is locally simulated, not a live merchant QA request. For the app, set `NEXT_PUBLIC_CHAIN_ID=133`, `NEXT_PUBLIC_MANDATE_ADDRESS`, `NEXT_PUBLIC_DEPLOY_BLOCK`, `NEXT_PUBLIC_TOKEN_ADDRESS`, and `NEXT_PUBLIC_TOKEN_SYMBOL=tUSD` at build time. RPC and explorer overrides are optional. The console checks decimals before creating a mandate, but a six-decimal response and configured label do not authenticate a token or prove safe transfers. Verify its address, implementation and behavior; fee-on-transfer, rebasing or callback tokens can violate accounting assumptions. Existing pages assume six decimals. The app currently supports chains 177 and 133, not Anvil.
+
 ## 2. Owner console
 
 ```bash
@@ -80,7 +100,7 @@ Add it to an MCP client as a stdio server with the same command and environment.
 }
 ```
 
-Use a dedicated agent key holding only the gas it needs. The configuration contains a secret: restrict file access and never commit it. Set `HSK_CHAIN_ID` and `HSK_RPC_URL` for the selected network. Amounts are strings in the token's smallest unit (`"2000000"` is 2 USDT or USDC.e); categories are names such as `"compute"`.
+Use a dedicated agent key holding only the gas it needs. The configuration contains a secret: restrict file access and never commit it. Set `HSK_CHAIN_ID` and `HSK_RPC_URL` for the selected network; MCP checks that the RPC reports the configured chain before starting. Other chain IDs require an explicit RPC. Amounts are strings in the token's smallest unit (`"2000000"` is 2 USDT or USDC.e); categories are names such as `"compute"`.
 
 Things to ask the agent to do:
 

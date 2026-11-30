@@ -1,17 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { useAccount, useWaitForTransactionReceipt } from "wagmi";
+import { useRef, useState } from "react";
+import { useAccount, usePublicClient, useReadContract, useWaitForTransactionReceipt } from "wagmi";
 import Link from "next/link";
 import { isAddress, parseEventLogs } from "viem";
 import { RULE_FIELDS, parseDraft } from "@/lib/ruleDraft";
+import { DECIMALS_ABI, verifyExtraToken } from "@/lib/extraToken";
+import { tokenSymbol as symbolForToken } from "@/lib/law";
 import { MANDATE_ABI } from "@lex/sdk";
 import { Statute } from "./Statute";
 import { useMandateWrite } from "@/hooks/useMandate";
-import { CHAIN_ID, EXPLORER_URL, TOKENS } from "@/config/contracts";
+import { CHAIN_ID, EXPLORER_URL, EXTRA_TOKEN_ERROR, TOKENS } from "@/config/contracts";
 
 export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
   const { address } = useAccount();
+  const client = usePublicClient({chainId: CHAIN_ID});
+  const [checkingToken, setCheckingToken] = useState(false);
   const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash, error } =
     useMandateWrite();
 
@@ -32,7 +36,7 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
     timelockForRuleChange: "0",
     minCounterpartyTier: "0",
     exceptionMode: "0", // HARD_LAW
-    token: TOKENS.USDT,
+    token: TOKENS.EXTRA?.address ?? TOKENS.USDT,
     agent: "",
     allowlist: "",
     denylist: "",
@@ -41,11 +45,18 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
     exceptionTimeDelay: "0",
   });
 
-  const tokenSymbol = form.token === TOKENS.USDT ? "USDT" : "USDC.e";
+  const currentForm = useRef(form);
+  currentForm.current = form;
+  const currentAddress = useRef(address);
+  currentAddress.current = address;
+  const tokenSymbol = symbolForToken(form.token, TOKENS);
+  const isExtra = !!TOKENS.EXTRA && form.token.toLowerCase() === TOKENS.EXTRA.address.toLowerCase();
+  const decimals = useReadContract({address: TOKENS.EXTRA?.address, abi: DECIMALS_ABI, chainId: CHAIN_ID, functionName: "decimals", query: {enabled:isExtra, retry:false}});
+  const extraReady = !isExtra || (!decimals.isError && decimals.data === 6);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!address) return;
+    if (!address || checkingToken || isPending || isConfirming) return;
 
     setFormError("");
     try {
@@ -68,13 +79,20 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
 
     if ([...agents, ...allowlistAddrs, ...denylistAddrs, ...approverAddrs].some(a => !isAddress(a))) throw new Error("Enter valid addresses separated by commas.");
     if (new Set(approverAddrs.map(a=>a.toLowerCase())).size !== approverAddrs.length) throw new Error("Approvers must be unique.");
+    if (isExtra) {
+      if (!client || !extraReady) throw new Error("Cannot verify that the configured token has 6 decimals. Check the selected chain and retry.");
+      setCheckingToken(true);
+      await verifyExtraToken({expectedChain: CHAIN_ID, getChainId: () => client.getChainId(), readDecimals: () => client.readContract({address: form.token, abi: DECIMALS_ABI, functionName: "decimals"})});
+      if (currentForm.current !== form || currentAddress.current !== address) throw new Error("The form or connected account changed while checking the token. Review and submit again.");
+    }
     writeContract({ chainId: CHAIN_ID,
       address: mandateAddress,
       abi: mandateAbi,
       functionName: "createMandate",
       args: [rules, form.token as `0x${string}`, agents, allowlistAddrs, denylistAddrs, approverAddrs],
     });
-    } catch (e: any) { setFormError(e?.message || "Invalid input"); }
+    } catch (e: any) { setFormError(e?.shortMessage || e?.message || "Invalid input"); }
+    finally { setCheckingToken(false); }
   };
 
   const parsedDraft = parseDraft({...form, exceptionApprovalThreshold: form.exceptionMode === "1" ? form.exceptionApprovalThreshold : "0", exceptionTimeDelay: form.exceptionMode === "1" ? form.exceptionTimeDelay : "0"});
@@ -98,10 +116,13 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
           onChange={(e) => setForm({ ...form, token: e.target.value as `0x${string}` })}
           className="w-full mt-1 px-3 py-2 border rounded"
         >
+          {TOKENS.EXTRA && <option value={TOKENS.EXTRA.address}>{TOKENS.EXTRA.symbol} (configured token)</option>}
           <option value={TOKENS.USDT}>USDT</option>
           <option value={TOKENS.USDC_E}>USDC.e</option>
         </select>
       </label>
+      {EXTRA_TOKEN_ERROR && <p className="error-text">Extra token configuration: {EXTRA_TOKEN_ERROR}</p>}
+      {isExtra && TOKENS.EXTRA && <div className="hint"><p>Configured token on chain {CHAIN_ID}: <span className="hex">{TOKENS.EXTRA.address}</span>. The label is supplied by the app operator, not verified; confirm the address and token behavior before funding.</p><p>{decimals.isError ? "Could not read token decimals. " : decimals.data === undefined ? "Checking token decimals… " : decimals.data === 6 ? "Token reports 6 decimals. " : `Token reports ${decimals.data} decimals; 6 required. `}{(decimals.isError || decimals.data !== 6) && <button type="button" className="underline" onClick={()=>void decimals.refetch()}>Retry</button>}</p></div>}
 
       <label className="block">
         <span className="text-sm text-gray-500">Agent address</span>
@@ -138,10 +159,10 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
 
       <button
         type="submit"
-        disabled={isPending || isConfirming || !address}
+        disabled={isPending || isConfirming || checkingToken || !address || !extraReady}
         className="px-4 py-2 bg-black text-white rounded hover:bg-gray-800 disabled:opacity-50"
       >
-        {isPending ? "Confirm in wallet..." : isConfirming ? "Confirming..." : "Create Mandate"}
+        {checkingToken ? "Checking token..." : isPending ? "Confirm in wallet..." : isConfirming ? "Confirming..." : "Create Mandate"}
       </button>
 
       {(formError || error) && <p className="error-text" role="alert">{formError || (error as any)?.shortMessage || error?.message}</p>}
