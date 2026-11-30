@@ -99,3 +99,5 @@ There is one `SpendDecision` per receipt. Filtering by `receiptId` finds the tra
 - SDK: `lex.getReceipt(receiptId)`, `lex.getSpendDecisions(mandateId)`
 - MCP: `get_receipt`, `list_receipts`
 - App: `/r/:receiptId` for one receipt, `/m/:mandateId` for every decision of a mandate. No wallet needed.
+
+- Mainnet examples: [proof results](MAINNET_PROOFS.md#results) will contain links after a real mainnet run; none are recorded yet.

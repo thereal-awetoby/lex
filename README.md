@@ -8,6 +8,18 @@ An owner funds a mandate with a token such as USDC.e or USDT and binds one or mo
 
 Payments settle through ERC-20 transfers. The SDK also checks HSP (HashKey Settlement Protocol) Cart Mandates and pays them through the same `spend` path.
 
+## Deployment status and three-minute judge path
+
+No mainnet deployment or verified source has been recorded yet. The app URL, contract address and transaction links remain pending; [mainnet proofs](docs/MAINNET_PROOFS.md) contains the procedure and current status. Do not treat local Anvil results as live evidence.
+
+Once a deployment and demo mandate are configured:
+
+1. Open the app's demo mandate link (no wallet required) and review its rules and activity.
+2. Open a refused decision and inspect its reason and explorer transaction.
+3. On the public mandate page, use the payment checker to test an amount over its cap without sending a transaction.
+4. Review the [proof run](docs/MAINNET_PROOFS.md#results) for live receipts and transactions once recorded.
+5. With a wallet on HashKey Chain, create and fund a mandate, then configure limits in the owner console.
+
 ## How enforcement works
 
 Funds sit in the Mandate contract, not in the agent's wallet. Funds can leave through these paths:
@@ -132,6 +144,25 @@ LEX_MANDATE_ADDRESS=0x... LEX_AGENT_PRIVATE_KEY=0x... npx tsx src/server.ts
 ```
 
 Environment variables are listed in `.env.example`. The app defaults to chain 177. Set `NEXT_PUBLIC_CHAIN_ID=133` for testnet and configure the corresponding deployment address and deployment block. Empty RPC/explorer overrides use the selected network's defaults. CI builds and tests the contracts and SDK, tests app funding sequencing, type-checks MCP, builds the app, and runs the proof exercise on local Anvil.
+
+## MCP server
+
+From the repository root, after `npm install` and `npm run build:sdk`:
+
+```bash
+LEX_MANDATE_ADDRESS=0x... LEX_AGENT_PRIVATE_KEY=0x... npx tsx mcp/src/server.ts
+```
+
+| Variable | Purpose |
+|----------|---------|
+| `LEX_MANDATE_ADDRESS` | Mandate contract address |
+| `LEX_AGENT_PRIVATE_KEY` | Agent key for signing or on-chain writes; omit for read-only use |
+| `HSK_CHAIN_ID`, `HSK_RPC_URL` | Select mainnet (177, default) or testnet (133), and optionally override its RPC |
+| `LEX_RELAYER_URL` | App relayer endpoint for `pay_via_relayer` |
+| `LEX_HSP_MERCHANT_SIGNERS` | Comma-separated trusted merchant signer addresses for `pay_hsp_cart` |
+| `LEX_HSP_ALLOW_UNVERIFIED` | `true` permits unverified merchant carts for testing only |
+
+An agent using the relayer still needs a way to send heartbeats when required. Never commit keys. See [the MCP client example](docs/DEMO.md#3-an-agent-over-mcp) and [SDK guide](docs/SDK.md).
 
 ## Host the app
 

@@ -10,6 +10,7 @@ import { LimitsSummary } from "./LimitsSummary";
 import { ExceptionQueue } from "./ExceptionQueue";
 import { useMandateLogs } from "@/hooks/useMandateLogs";
 import { fundInOrder } from "@/lib/funding";
+import { canManagePause } from "@/lib/pause";
 import { RelayPayment } from "./RelayPayment";
 
 const DECISION_LABELS = ["ALLOW", "REFUSE", "EXCEPTION"];
@@ -74,7 +75,9 @@ export function MandateView() {
   }
 
   const [owner, paused, token, balance, policyHash, rules] = data as any;
-  const isOwner = address?.toLowerCase() === owner?.toLowerCase();
+  const isOwner = !!address && address.toLowerCase() === owner?.toLowerCase();
+  const isGuardian = !!address && typeof guardianAddr === "string" && guardianAddr.toLowerCase() === address.toLowerCase();
+  const showPause = canManagePause({paused, isOwner, isApprover: Boolean(isApprover), isGuardian});
   const tokenSymbol = token?.toLowerCase() === TOKENS.USDC_E.toLowerCase() ? "USDC.e" : token?.toLowerCase() === TOKENS.USDT.toLowerCase() ? "USDT" : token;
 
   const handleFund = async () => {
@@ -123,10 +126,11 @@ export function MandateView() {
           {paused && (
             <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded">PAUSED</span>
           )}
-          {isOwner && (
+          {showPause && (
             <button
               onClick={handlePause}
-              className="px-3 py-1 border rounded text-sm hover:bg-gray-50"
+              disabled={isPending || isConfirming}
+              className="px-3 py-1 border rounded text-sm hover:bg-gray-50 disabled:opacity-50"
             >
               {paused ? "Unpause" : "Pause"}
             </button>
