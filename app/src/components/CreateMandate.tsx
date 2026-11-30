@@ -23,7 +23,7 @@ export function CreateMandate() {
     timelockForRuleChange: "0",
     minCounterpartyTier: "0",
     exceptionMode: "0", // HARD_LAW
-    token: TOKENS.USDC_E,
+    token: TOKENS.USDT,
     agent: "",
     allowlist: "",
     denylist: "",
@@ -31,6 +31,8 @@ export function CreateMandate() {
     approvalsRequired: "1",
     exceptionTimeDelay: "0",
   });
+
+  const tokenSymbol = form.token === TOKENS.USDT ? "USDT" : "USDC.e";
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,7 +85,7 @@ export function CreateMandate() {
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="text-sm text-gray-500">Per-tx cap (USDC)</span>
+          <span className="text-sm text-gray-500">Per-tx cap ({tokenSymbol})</span>
           <input
             type="number"
             value={form.perTxCap}
@@ -92,7 +94,7 @@ export function CreateMandate() {
           />
         </label>
         <label className="block">
-          <span className="text-sm text-gray-500">Rolling 24h cap (USDC)</span>
+          <span className="text-sm text-gray-500">Rolling 24h cap ({tokenSymbol})</span>
           <input
             type="number"
             value={form.rollingWindowCap}
@@ -139,7 +141,7 @@ export function CreateMandate() {
           </select>
         </label>
         <label className="block">
-          <span className="text-sm text-gray-500">Absolute ceiling (USDC)</span>
+          <span className="text-sm text-gray-500">Absolute ceiling ({tokenSymbol})</span>
           <input
             type="number"
             value={form.absoluteCeiling}
@@ -197,8 +199,8 @@ export function CreateMandate() {
           onChange={(e) => setForm({ ...form, token: e.target.value as `0x${string}` })}
           className="w-full mt-1 px-3 py-2 border rounded"
         >
-          <option value={TOKENS.USDC_E}>USDC.e</option>
           <option value={TOKENS.USDT}>USDT</option>
+          <option value={TOKENS.USDC_E}>USDC.e</option>
         </select>
       </label>
 

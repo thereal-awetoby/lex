@@ -10,7 +10,7 @@
  *   LEX_MANDATE_ADDRESS   deployed Mandate contract
  *   DEPLOYER_PRIVATE_KEY  owner key: needs 5 of the token, plus gas
  *   AGENT_PRIVATE_KEY     agent key: needs gas
- *   TOKEN_ADDRESS         6-decimal token (default: USDC.e on 177, USDC on 133)
+ *   TOKEN_ADDRESS         6-decimal token (default: USDT on 177, USDC on 133)
  *   COUNTERPARTY          payee (default: the owner, so paid amounts come back)
  *   APP_URL               optional; adds /r/:id receipt links to the table
  *   PROOFS_FILE           optional existing file whose Results section is replaced on full success
@@ -29,6 +29,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { prepareProofFile, writeProofResults } from "./proof-results.ts";
+import { resolveProofToken } from "./proof-token.ts";
 import {
   CATEGORIES,
   ExceptionMode,
@@ -88,11 +89,7 @@ async function main() {
   };
   const explorer =
     chainId === HSK_MAINNET.id ? HSK_MAINNET.explorerUrl : chainId === HSK_TESTNET.id ? HSK_TESTNET.explorerUrl : "";
-  const defaultToken =
-    chainId === HSK_MAINNET.id ? HSK_MAINNET.tokens.USDC_E : chainId === HSK_TESTNET.id ? HSK_TESTNET.tokens.USDC_E : "";
-  const tokenEnv = process.env.TOKEN_ADDRESS || defaultToken;
-  if (!tokenEnv) throw new Error(`Set TOKEN_ADDRESS for chain ${chainId}`);
-  const token = getAddress(tokenEnv);
+  const token = resolveProofToken(chainId, process.env.TOKEN_ADDRESS);
 
   const owner = privateKeyToAccount(OWNER_KEY);
   const agent = privateKeyToAccount(AGENT_KEY);

@@ -5,7 +5,7 @@
 - Chain: HashKey Chain, ID 177
 - RPC: https://mainnet.hsk.xyz
 - Explorer: https://hsk.blockscout.com
-- Token: USDC.e `0x054ed45810DbBAb8B27668922D110669c9D88D0a` (6 decimals)
+- Default token: USDT `0xf1b50ed67a9e2cc94ad3c477779e2d4cbfff9029` (the script checks for 6 decimals before sending transactions)
 
 ## Deployed contracts
 
@@ -46,7 +46,7 @@ The script prints both addresses, the chain ID and a suggested log-scan start bl
 12. Creates a governed mandate where exceptions need 1 approval. Funds it with 2. Agent pays 1.5: **REFUSE**, `EXCEPTION_REQUIRED`. Agent requests an exception, the owner approves, and it pays out: **EXCEPTION**.
 13. Owner withdraws what is left in both mandates.
 
-The owner key needs 5 USDC.e and HSK for gas. The agent key needs HSK for gas. The optional `RELAYER_PRIVATE_KEY` defaults to the owner and needs gas. By default the counterparty is the owner, so paid amounts come back and the run costs gas. A different counterparty receives the payments. If the run stops early, unspent mandate balances may need to be withdrawn separately.
+The owner key needs 5 USDT and HSK for gas when using the mainnet default. Set `TOKEN_ADDRESS=0x054ed45810DbBAb8B27668922D110669c9D88D0a` to use USDC.e instead. The agent key needs HSK for gas. The optional `RELAYER_PRIVATE_KEY` defaults to the owner and needs gas. By default the counterparty is the owner, so paid amounts come back and the run costs gas. A different counterparty receives the payments. If the run stops early, unspent mandate balances may need to be withdrawn separately.
 
 ```bash
 npm install
@@ -61,7 +61,7 @@ HSK_RPC_URL=https://mainnet.hsk.xyz PROOFS_FILE=docs/MAINNET_PROOFS.md npm run e
 
 Setting `PROOFS_FILE` to an existing file with exactly one `## Results` section replaces that section only after all checks pass. The file is validated before transactions; if it changes during the run, no results are written. A non-177 run cannot write a file named `MAINNET_PROOFS.md`; use a separate file for local or testnet results. Confirm the RPC is the real mainnet before treating chain ID 177 as proof.
 
-The script also supports testnet (chain 133) and local nodes; set `TOKEN_ADDRESS` for a local token. `APP_URL` and `COUNTERPARTY` are optional. A local or testnet run is not a mainnet proof; only record actual chain 177 results below. App receipt links require an app configured for the same chain and Mandate contract.
+The script also supports testnet (chain 133), which defaults to testnet USDC, and local nodes; set `TOKEN_ADDRESS` for a local token. An explicitly configured `TOKEN_ADDRESS` overrides the chain default, so clear or change the mainnet value in `.env.example` when using another network. `APP_URL` and `COUNTERPARTY` are optional. A local or testnet run is not a mainnet proof; only record actual chain 177 results below. App receipt links require an app configured for the same chain and Mandate contract.
 
 ## Results
 

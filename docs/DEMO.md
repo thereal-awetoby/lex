@@ -99,14 +99,14 @@ For a single payment from the command line, `scripts/agent-pay.mjs` lists its ar
 
 No wallet is needed. Set `NEXT_PUBLIC_DEMO_MANDATE_ID` to link an existing mandate on the selected chain from the home page.
 
-- `/r/:receiptId`: the decision and reason, every field, the transaction on the explorer, and the mandate it belongs to
+- `/r/:receiptId`: the decision and reason, every field, the transaction on the configured explorer (BlockScout by default), and the mandate it belongs to
 - `/m/:mandateId`: the rules in plain terms, a payment checker that calls `canSpend`, and every decision the mandate has made
 
 ## 5. Demo video outline (about 3 minutes)
 
 Rehearse on a local chain or testnet. A mainnet recording requires an actual verified deployment and real funds; no mainnet proof is recorded yet.
 
-1. **Create and fund** a hard-law mandate: 1 per payment, 5 per day and ceiling 2. Show its public page. (35s)
+1. **Create and fund** a hard-law mandate with USDT: 1 per payment, 5 per day and ceiling 2. Show its public page. (35s)
 2. **Limits:** set a 0.5 `compute` envelope and a one-hour heartbeat. (20s)
 3. **Heartbeat:** pay 0.2 before check-in and show `REFUSE / AGENT_HEARTBEAT_STALE`; check in and pay again, then open its receipt. (40s)
 4. **Envelope:** pay 0.4 for `compute`, exceeding the remaining 0.3, and show `REFUSE / ENVELOPE_EXCEEDED`. (20s)
