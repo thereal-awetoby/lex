@@ -47,8 +47,9 @@ NEXT_PUBLIC_MANDATE_ADDRESS=0x... NEXT_PUBLIC_DEPLOY_BLOCK=<block> npm run dev
 1. Connect a wallet on HashKey Chain.
 2. **Create:** set the caps, ceiling, cooldown and minimum tier, and choose hard law or governed. For governed mandates, set the approvers and either the number of approvals or a time delay. Add the agent address, allowlist and denylist. The console shows the transaction link.
 3. **Manage:** load the mandate id, then **Fund**. Funding takes two transactions, approve and fund.
-4. **Agents:** bind or revoke agents, and set counterparty tiers. **Limits:** set sub-cap, envelope, heartbeat, and guardian. **Withdraw:** return unspent funds.
-5. **Activity:** every decision, with links to the receipts. **Exceptions:** approve, reject, or execute after a time delay.
+4. **Agents:** bind or revoke agents, edit allow/deny lists, and set counterparty tiers. **Limits:** set sub-cap, envelope, heartbeat, and guardian. **Withdraw:** return unspent funds.
+5. **Activity:** every decision, with links to the receipts. **Exceptions:** refresh requests and approve or reject as owner/approver, or execute a delayed approved request as owner, approver or bound agent. RPC log availability and the configured deployment block determine discovery.
+6. **Relay:** connect a bound agent wallet, enter recipient, six-decimal amount and category, then sign. A configured relayer submits allowed preflight results; the UI checks the transaction event and on-chain receipt. A preflight refusal is not an on-chain refusal receipt.
 
 ## 3. An agent over MCP
 
@@ -102,16 +103,15 @@ No wallet is needed. Set `NEXT_PUBLIC_DEMO_MANDATE_ID` to link an existing manda
 - `/r/:receiptId`: the decision and reason, every field, the transaction on the configured explorer (BlockScout by default), and the mandate it belongs to
 - `/m/:mandateId`: the rules in plain terms, a payment checker that calls `canSpend`, and every decision the mandate has made
 
-## 5. Demo video outline (about 3 minutes)
+## 5. Three-minute recording plan (not yet recorded)
 
-Rehearse on a local chain or testnet. A mainnet recording requires an actual verified deployment and real funds; no mainnet proof is recorded yet.
+Use a verified mainnet deployment, funded owner and agent, running app, and configured relayer. Choose USDC.e. Rehearse and have the MCP client ready; record the actual transactions, not a local simulation. If an action differs, show its real outcome.
 
-1. **Create and fund** a hard-law mandate with USDT: 1 per payment, 5 per day and ceiling 2. Show its public page. (35s)
-2. **Limits:** set a 0.5 `compute` envelope and a one-hour heartbeat. (20s)
-3. **Heartbeat:** pay 0.2 before check-in and show `REFUSE / AGENT_HEARTBEAT_STALE`; check in and pay again, then open its receipt. (40s)
-4. **Envelope:** pay 0.4 for `compute`, exceeding the remaining 0.3, and show `REFUSE / ENVELOPE_EXCEEDED`. (20s)
-5. **Sub-cap:** set the agent's sub-cap to 0.2, already spent; the next 0.1 is `REFUSE / OVER_AGENT_CAP`. Disable the sub-cap. (25s)
-6. **Signed intent:** sign and submit a 0.1 intent via the relayer. Check the on-chain `ALLOW` receipt and show the agent and relayer. A replay is rejected. (25s)
-7. **Public page:** show current limits, payment checker, and decision history. (20s)
+1. **0:00–0:35 — Create and fund.** Connect the owner, create a governed mandate with a 1 USDC.e per-payment cap, 2 USDC.e absolute ceiling, one approval, and the agent bound. Load its ID. Open **Fund**, approve and wait for confirmation, then fund 3 USDC.e.
+2. **0:35–1:05 — ALLOW.** Connect the agent, open **Relay**, enter a permitted recipient, 0.5 and `compute`; sign. Open the verified ALLOW receipt and transaction link.
+3. **1:05–1:35 — REFUSE.** In the MCP client call `pay` for 1.5 USDC.e to the same recipient. Open the resulting REFUSE / EXCEPTION_REQUIRED receipt. The relay preflight would decline this without a receipt, so use the direct MCP payment for this step.
+4. **1:35–2:15 — Exception.** Call MCP `request_exception` for 1.5, then reconnect the owner, refresh **Exceptions**, and approve. The threshold-one approval executes it. Open the resulting EXCEPTION receipt.
+5. **2:15–2:50 — Verify.** Open the receipt transaction on Blockscout and the public `/m/<mandateId>` activity. Compare the receipt ID, decision and transfer. Capture screenshots of the console, receipt, and explorer.
+6. **2:50–3:00 — Close.** Explain that HSP cart support is demonstrated with a simulated signed cart; live merchant QA is pending IP allowlisting. Withdraw remaining funds separately.
 
 A relayer preflight does not guarantee an allowed result at mining. If the state changes, show the actual receipt rather than treating transaction submission as payment.

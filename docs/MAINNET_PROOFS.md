@@ -56,6 +56,8 @@ read -rs -p 'Agent private key: ' AGENT_PRIVATE_KEY; echo
 export DEPLOYER_PRIVATE_KEY AGENT_PRIVATE_KEY
 # Replace with the deployed Mandate address before running.
 export LEX_MANDATE_ADDRESS=0x...
+# This exercise uses USDC.e rather than the script's USDT default.
+export TOKEN_ADDRESS=0x054ed45810DbBAb8B27668922D110669c9D88D0a
 HSK_RPC_URL=https://mainnet.hsk.xyz PROOFS_FILE=docs/MAINNET_PROOFS.md npm run exercise
 ```
 

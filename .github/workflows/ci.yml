@@ -45,6 +45,10 @@ jobs:
       - name: Build SDK
         working-directory: sdk
         run: npm install && npm run build
+      - name: Test app helpers
+        run: npm ci && npx tsx --test app/test/*.test.ts
+      - name: Type-check MCP
+        run: npm run build -w mcp
       - name: Build app
         working-directory: app
         env:
