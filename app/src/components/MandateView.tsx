@@ -13,6 +13,8 @@ import { useMandateLogs } from "@/hooks/useMandateLogs";
 import { useMandateState } from "@/hooks/useMandateState";
 import { ActivityFeed } from "./ActivityFeed";
 import { Statute } from "./Statute";
+import { PendingChange, RuleEditor } from "./RuleChange";
+import { EscrowList } from "./EscrowList";
 import { fundInOrder } from "@/lib/funding";
 import { canManagePause } from "@/lib/pause";
 import { RelayPayment } from "./RelayPayment";
@@ -50,7 +52,12 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
   const [revokeAddr, setRevokeAddr] = useState("");
   const [tierAddr, setTierAddr] = useState("");
   const [tierValue, setTierValue] = useState("");
-  const [tab, setTab] = useState<"overview" | "activity" | "agents" | "limits" | "fund" | "withdraw" | "exceptions" | "relay">(initialTab);
+  const [ruleRefresh, setRuleRefresh] = useState(0);
+  const [editingRules, setEditingRules] = useState(false);
+  const [rotateOld, setRotateOld] = useState("");
+  const [rotateNew, setRotateNew] = useState("");
+  const [approverAddr, setApproverAddr] = useState("");
+  const [tab, setTab] = useState<"overview" | "activity" | "agents" | "limits" | "fund" | "withdraw" | "exceptions" | "escrow" | "relay">(initialTab);
 
   useEffect(() => { if (isSuccess) void refetch(); }, [isSuccess, hash, refetch]);
   const handleLoad = () => {
@@ -147,7 +154,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 border-b">
-        {(["overview", "activity", "agents", "limits", "fund", "withdraw", "exceptions", "relay"] as const).map((t) => (
+        {(["overview", "activity", "agents", "limits", "fund", "withdraw", "exceptions", "escrow", "relay"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -220,6 +227,8 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
               </>
             )}
           </div>
+          <PendingChange id={mandateId} current={rules} owner={Boolean(isOwner)} refreshKey={`${isSuccess ? hash : ""}-${ruleRefresh}`} onConfirmed={() => { void refetch(); }}/>
+          {isOwner && (editingRules ? <RuleEditor key={mandateId.toString()} id={mandateId} current={rules} onClose={() => setEditingRules(false)} onConfirmed={() => { void refetch(); setRuleRefresh(n=>n+1); }} /> : <button type="button" className="btn btn-sm btn-quiet" onClick={() => setEditingRules(true)}>Change the rules</button>)}
           <h3 className="h2 pt-6">The rules</h3>
           {lawError && <p className="error-text">Some controls could not be loaded: {lawError}</p>}
           <Statute law={{rules, symbol: tokenSymbol, guardian: lawState?.guardian, heartbeatMaxSilence: lawState?.heartbeatMaxSilence, allowlist: lawState?.allowlist, denylist: lawState?.denylist, agentCaps: lawState?.agents, envelopes: lawState?.envelopes}} />
@@ -299,6 +308,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
             </div>
             <p className="text-xs text-gray-500">Adding the first allowlisted address enables allowlisting. Removing all entries does not disable it.</p>
           </div>
+          <div className="space-y-2"><p>Rotate agent key (sub-cap and window spending carry over; heartbeat is reset)</p><div className="flex flex-wrap gap-2"><input value={rotateOld} onChange={e=>setRotateOld(e.target.value)} placeholder="Old agent 0x..." className="input flex-1"/><input value={rotateNew} onChange={e=>setRotateNew(e.target.value)} placeholder="New agent 0x..." className="input flex-1"/><button type="button" className="btn btn-sm" disabled={!isAddress(rotateOld)||!isAddress(rotateNew)||isPending||isConfirming} onClick={()=>{if(isAddress(rotateOld)&&isAddress(rotateNew))writeContract({chainId:CHAIN_ID,address:mandateAddress,abi:mandateAbi,functionName:"rotateAgent",args:[mandateId,rotateOld,rotateNew]});}}>Rotate</button></div></div>
           <div className="space-y-2">
             <p className="text-sm text-gray-500">Revoke agent</p>
             <div className="flex gap-2">
@@ -409,10 +419,13 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
         </div>
       )}
 
+      {tab === "escrow" && <EscrowList id={mandateId} viewer={address} owner={Boolean(isOwner)} agent={Boolean(isAgent)} />}
       {tab === "relay" && <RelayPayment mandateId={mandateId} />}
 
       {tab === "exceptions" && (
-        <div className="text-sm text-gray-500">
+        <div className="text-sm text-gray-500 space-y-3">
+          <p>Approvers: {lawError ? "unavailable" : !lawState ? "loading…" : lawState.approvers.length ? lawState.approvers.join(", ") : "none found in event history"}. Event history may be incomplete.</p>
+          {isOwner && <div className="space-y-2"><p>Manage approvers (they can approve/reject exceptions and pause the mandate).</p><input className="input" value={approverAddr} onChange={e=>setApproverAddr(e.target.value)} placeholder="Approver 0x..."/><div className="actions">{([['addApprover','Add'],['removeApprover','Remove']] as const).map(([fn,label])=><button key={fn} type="button" className="btn btn-sm btn-quiet" disabled={!isAddress(approverAddr)||isPending||isConfirming} onClick={()=>{if(isAddress(approverAddr))writeContract({chainId:CHAIN_ID,address:mandateAddress,abi:mandateAbi,functionName:fn,args:[mandateId,approverAddr]});}}>{label}</button>)}</div></div>}
           {Number(rules.exceptionMode) === 0 ? <p>This mandate uses hard law. No exceptions are possible.</p> : <>
             <button type="button" className="underline mb-2" onClick={() => void logs.reload()}>Refresh exception requests</button>
             {logs.loading && <p>Loading exception requests...</p>}

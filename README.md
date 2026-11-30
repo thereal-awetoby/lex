@@ -189,3 +189,5 @@ Set `NEXT_PUBLIC_MANDATE_ADDRESS`, `NEXT_PUBLIC_CHAIN_ID` and `NEXT_PUBLIC_DEPLO
 ## License
 
 MIT
+
+The console includes rule-change proposals, approver management, agent rotation, and escrow actions; see [the demo guide](docs/DEMO.md) for authorization, timelock and event-history limitations. Set `NEXT_PUBLIC_APP_URL` to the public deployment origin for social sharing previews. Live mainnet proof artifacts remain pending; see [mainnet proofs](docs/MAINNET_PROOFS.md).

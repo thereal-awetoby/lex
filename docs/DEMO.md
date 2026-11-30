@@ -120,3 +120,11 @@ A relayer preflight does not guarantee an allowed result at mining. If the state
 ### Optional escrow segment (about 25 seconds)
 
 Before verification and withdrawal, use the MCP client to call `pay_escrow` for 0.1 USDC.e, then `attest_escrow` and `release_escrow`; show the escrow-lock receipt and release transaction. Ensure the mandate's remaining balance and rules allow the lock. This extends the recording to about 3.5 minutes.
+
+### Rule changes, approvers and escrow
+
+In the console, the owner can edit the full rule tuple and review its numbered field differences. A proposal uses the **current** rule-change timelock: zero applies immediately; otherwise the proposal is queued and the owner must execute it after the deadline, or cancel it. Another on-chain proposal can replace a pending one. The editor checks for pending changes and changed rules before submitting, but that check cannot prevent races before mining. Verify the confirmed transaction and refresh. The public mandate page also shows pending changes when available.
+
+Approvers can be added or removed by the owner, and discovered approvers are shown from event history. Agent rotation is atomic on chain and transfers the cap and window usage but clears the new agent's heartbeat. Escrow discovery uses lock events from `NEXT_PUBLIC_DEPLOY_BLOCK`; an incomplete RPC history or an incorrect deployment block can omit entries, and an RPC error is not an empty list. The owner or a bound agent attests; owner, bound agent or counterparty can release an attested leg; anyone can refund an unattested leg after its timeout. A counterparty that also has an authorized role can attest. Release does not re-evaluate rules changed after lock.
+
+Set `NEXT_PUBLIC_APP_URL` to the public app origin for absolute social-preview URLs. The included share image is a new equivalent, not a reproduction of an externally supplied binary patch. These UI flows still require wallet and live-chain verification; no mainnet deployment or proof is implied.
