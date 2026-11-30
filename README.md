@@ -1,5 +1,7 @@
 # Lex
 
+[![ci](https://github.com/thereal-awetoby/lex/actions/workflows/ci.yml/badge.svg)](https://github.com/thereal-awetoby/lex/actions/workflows/ci.yml)
+
 Spending mandates for AI agents on HashKey Chain.
 
 An owner funds a mandate with a token such as USDC.e or USDT and binds one or more agent keys to it. Agents can make payments from the mandate contract under the owner's rules. Authorized spend attempts that fail a policy check produce on-chain refusal receipts.
@@ -130,6 +132,19 @@ LEX_MANDATE_ADDRESS=0x... LEX_AGENT_PRIVATE_KEY=0x... npx tsx src/server.ts
 ```
 
 Environment variables are listed in `.env.example`. The app defaults to chain 177. Set `NEXT_PUBLIC_CHAIN_ID=133` for testnet and configure the corresponding deployment address and deployment block. Empty RPC/explorer overrides use the selected network's defaults. CI builds and tests the contracts and SDK, builds the app, and runs the proof exercise on local Anvil.
+
+## Host the app
+
+The app uses the local SDK, which must be built first. For example, on a host such as Vercel with the root directory set to `app` and access to files outside that root enabled:
+
+| Setting | Command |
+|---------|---------|
+| Install | `cd .. && npm ci` |
+| Build | `cd ../sdk && npm run build && cd ../app && npm run build` |
+
+Set `NEXT_PUBLIC_MANDATE_ADDRESS`, `NEXT_PUBLIC_CHAIN_ID` and `NEXT_PUBLIC_DEPLOY_BLOCK` for the same deployment. The deploy script prints an initial log-scan starting block; check the mined receipt and chain before publishing. `NEXT_PUBLIC_DEMO_MANDATE_ID` optionally links an existing mandate from the home page. Set `NEXT_PUBLIC_HSK_RPC_URL` and `NEXT_PUBLIC_EXPLORER_URL` only when overriding the selected network's defaults.
+
+`RELAYER_PRIVATE_KEY` is optional and **server-side only**; unset disables the relayer. Use a dedicated key with a small gas balance. `RELAY_MANDATE_IDS` optionally restricts served mandates. The endpoint has no built-in authentication or rate limit; protect it at the infrastructure layer. Never use a `NEXT_PUBLIC_` variable for a private key.
 
 ## Docs
 

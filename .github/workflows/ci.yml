@@ -87,6 +87,8 @@ jobs:
           echo "TOKEN_ADDRESS=$TOKEN" >> "$GITHUB_ENV"
       - name: Install
         run: npm ci
+      - name: Test proof result writing
+        run: npx tsx --test scripts/test/*.test.ts
       - name: Proof run
         env:
           HSK_RPC_URL: http://127.0.0.1:8545

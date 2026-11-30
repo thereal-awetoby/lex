@@ -13,6 +13,7 @@
  *   TOKEN_ADDRESS         6-decimal token (default: USDC.e on 177, USDC on 133)
  *   COUNTERPARTY          payee (default: the owner, so paid amounts come back)
  *   APP_URL               optional; adds /r/:id receipt links to the table
+ *   PROOFS_FILE           optional existing file whose Results section is replaced on full success
  */
 
 import {
@@ -27,6 +28,7 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { prepareProofFile, writeProofResults } from "./proof-results.ts";
 import {
   CATEGORIES,
   ExceptionMode,
@@ -75,6 +77,9 @@ async function main() {
 
   // Build the chain from the RPC so the same run works on mainnet, testnet or a local node
   const chainId = await createPublicClient({ transport: http(RPC) }).getChainId();
+  // Validate the output file before performing any on-chain writes.
+  const proofsFile = process.env.PROOFS_FILE;
+  const proofOutput = proofsFile ? prepareProofFile(proofsFile, chainId) : undefined;
   const chain: Chain = {
     id: chainId,
     name: `HashKey Chain (${chainId})`,
@@ -299,18 +304,25 @@ async function main() {
   const receiptCell = (id?: bigint) =>
     id === undefined ? "" : APP_URL ? `[#${id}](${APP_URL}/r/${id})` : `#${id}`;
 
-  console.log(`\n### Run on chain ${chainId}, ${new Date().toISOString().slice(0, 10)}\n`);
-  console.log(`Mandate contract: \`${MANDATE}\`\n`);
-  console.log("| Step | Decision | Reason | Receipt | Tx |");
-  console.log("|------|----------|--------|---------|----|");
-  for (const r of rows) {
-    console.log(`| ${r.step} | ${r.decision} | ${r.reason} | ${receiptCell(r.receiptId)} | ${txCell(r.txHash)} |`);
-  }
+  const table = [
+    `### Run on chain ${chainId}, ${new Date().toISOString().slice(0, 10)}`,
+    "",
+    `Mandate contract: \`${MANDATE}\`. Owner \`${owner.address}\`, agent \`${agent.address}\`.`,
+    "",
+    "| Step | Decision | Reason | Receipt | Tx |",
+    "|------|----------|--------|---------|----|",
+    ...rows.map(r => `| ${r.step} | ${r.decision} | ${r.reason} | ${receiptCell(r.receiptId)} | ${txCell(r.txHash)} |`),
+  ].join("\n");
+  console.log(`\n${table}`);
 
   const failed = rows.filter((r) => !r.ok);
   if (failed.length > 0) {
     console.error(`\n${failed.length} step(s) did not match the expected decision`);
     process.exit(1);
+  }
+  if (proofOutput) {
+    writeProofResults(proofOutput, table, true);
+    console.log(`\nWrote the results to ${proofOutput.path}`);
   }
 }
 

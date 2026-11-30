@@ -59,7 +59,26 @@ LEX_MANDATE_ADDRESS=0x... LEX_AGENT_PRIVATE_KEY=0x... HSK_RPC_URL=https://mainne
 npx tsx src/server.ts
 ```
 
-Add it to an MCP client as a stdio server with the same command and environment. Amounts are strings in the token's smallest unit (`"2000000"` is 2 USDC). Categories are names such as `"compute"`.
+Add it to an MCP client as a stdio server with the same command and environment. For a JSON-based client, build the SDK and install dependencies first, then replace the paths and values locally:
+
+```json
+{
+  "mcpServers": {
+    "lex": {
+      "command": "/absolute/path/to/lex/node_modules/.bin/tsx",
+      "args": ["/absolute/path/to/lex/mcp/src/server.ts"],
+      "env": {
+        "LEX_MANDATE_ADDRESS": "0x...",
+        "LEX_AGENT_PRIVATE_KEY": "0x...",
+        "HSK_CHAIN_ID": "177",
+        "HSK_RPC_URL": "https://mainnet.hsk.xyz"
+      }
+    }
+  }
+}
+```
+
+Use a dedicated agent key holding only the gas it needs. The configuration contains a secret: restrict file access and never commit it. Set `HSK_CHAIN_ID` and `HSK_RPC_URL` for the selected network. Amounts are strings in the token's smallest unit (`"2000000"` is 2 USDC); categories are names such as `"compute"`.
 
 Things to ask the agent to do:
 
@@ -78,7 +97,7 @@ For a single payment from the command line, `scripts/agent-pay.mjs` lists its ar
 
 ## 4. Public pages
 
-No wallet is needed.
+No wallet is needed. Set `NEXT_PUBLIC_DEMO_MANDATE_ID` to link an existing mandate on the selected chain from the home page.
 
 - `/r/:receiptId`: the decision and reason, every field, the transaction on the explorer, and the mandate it belongs to
 - `/m/:mandateId`: the rules in plain terms, a payment checker that calls `canSpend`, and every decision the mandate has made

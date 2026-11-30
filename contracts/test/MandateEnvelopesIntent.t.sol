@@ -99,6 +99,22 @@ contract MandateEnvelopesIntentTest is Test {
         mandate.setEnvelope(id, COMPUTE, 1);
     }
 
+    function test_envelope_exactBudgetAllowed() public {
+        uint256 id = _create(_rules()); vm.prank(owner); mandate.setEnvelope(id, COMPUTE, 100e6);
+        assertEq(uint8(_pay(id, 100e6, COMPUTE).decision), uint8(IMandate.Decision.ALLOW));
+        assertEq(mandate.envelopeRemaining(id, COMPUTE), 0);
+        assertEq(_pay(id, 1, COMPUTE).reasonCode, 16);
+    }
+
+    function test_heartbeat_boundary() public {
+        uint256 id = _create(_rules()); vm.prank(owner); mandate.setHeartbeatPolicy(id, 3600);
+        vm.prank(agent); mandate.heartbeat(id);
+        vm.warp(block.timestamp + 3600);
+        assertEq(uint8(_pay(id, 10e6, COMPUTE).decision), uint8(IMandate.Decision.ALLOW));
+        vm.warp(block.timestamp + 1);
+        assertEq(_pay(id, 10e6, COMPUTE).reasonCode, 17);
+    }
+
     function test_heartbeat_requiredWhenSet() public {
         uint256 id = _create(_rules()); vm.prank(owner); mandate.setHeartbeatPolicy(id, 3600);
         assertEq(_pay(id, 10e6, COMPUTE).reasonCode, 17);

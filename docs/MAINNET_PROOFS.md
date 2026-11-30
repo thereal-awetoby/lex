@@ -26,6 +26,8 @@ forge verify-contract <MANDATE_ADDRESS> src/Mandate.sol:Mandate --rpc-url https:
   --verifier blockscout --verifier-url https://hsk.blockscout.com/api/
 ```
 
+The script prints both addresses, the chain ID and a suggested log-scan start block with app and proof-run environment settings. The app supports chain IDs 177 and 133; a local chain ID printed by the script cannot be used in the app without changing its configuration. The scan start is the observed pre-broadcast head, **not** a confirmed deploy block; verify the transaction receipt and ensure your configured start is no later than the deployment, allowing for chain reorganizations.
+
 ## What the proof run does
 
 `scripts/exercise-mainnet.ts` runs against a Mandate contract deployed from the current code. Older deployments that revert on refused escrow need to be redeployed for this exercise. The script reads each receipt back from the chain and checks it against the expected decision. If any decision differs, it exits with an error.
@@ -54,8 +56,10 @@ read -rs -p 'Agent private key: ' AGENT_PRIVATE_KEY; echo
 export DEPLOYER_PRIVATE_KEY AGENT_PRIVATE_KEY
 # Replace with the deployed Mandate address before running.
 export LEX_MANDATE_ADDRESS=0x...
-HSK_RPC_URL=https://mainnet.hsk.xyz npm run exercise
+HSK_RPC_URL=https://mainnet.hsk.xyz PROOFS_FILE=docs/MAINNET_PROOFS.md npm run exercise
 ```
+
+Setting `PROOFS_FILE` to an existing file with exactly one `## Results` section replaces that section only after all checks pass. The file is validated before transactions; if it changes during the run, no results are written. A non-177 run cannot write a file named `MAINNET_PROOFS.md`; use a separate file for local or testnet results. Confirm the RPC is the real mainnet before treating chain ID 177 as proof.
 
 The script also supports testnet (chain 133) and local nodes; set `TOKEN_ADDRESS` for a local token. `APP_URL` and `COUNTERPARTY` are optional. A local or testnet run is not a mainnet proof; only record actual chain 177 results below. App receipt links require an app configured for the same chain and Mandate contract.
 
