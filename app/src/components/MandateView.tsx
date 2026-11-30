@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useAccount, useReadContract, usePublicClient, useWriteContract } from "wagmi";
 import { useMandateRead, useMandateWrite } from "@/hooks/useMandate";
 import { REASON_CODES, ERC20_ABI, MANDATE_ABI, encodeCategory } from "@lex/sdk";
@@ -9,15 +10,16 @@ import { formatUnits, parseUnits, isAddress } from "viem";
 import { LimitsSummary } from "./LimitsSummary";
 import { ExceptionQueue } from "./ExceptionQueue";
 import { useMandateLogs } from "@/hooks/useMandateLogs";
+import { useMandateState } from "@/hooks/useMandateState";
+import { ActivityFeed } from "./ActivityFeed";
+import { Statute } from "./Statute";
 import { fundInOrder } from "@/lib/funding";
 import { canManagePause } from "@/lib/pause";
 import { RelayPayment } from "./RelayPayment";
 
-const DECISION_LABELS = ["ALLOW", "REFUSE", "EXCEPTION"];
-
-export function MandateView() {
-  const [mandateIdInput, setMandateIdInput] = useState("");
-  const [mandateId, setMandateId] = useState<bigint>();
+export function MandateView({initialId, initialTab = "overview"}: {initialId?: bigint; initialTab?: "overview" | "fund"}) {
+  const [mandateIdInput, setMandateIdInput] = useState(initialId?.toString() ?? "");
+  const [mandateId, setMandateId] = useState<bigint | undefined>(initialId);
   const { address } = useAccount();
   const client = usePublicClient({chainId: CHAIN_ID});
   const { writeContractAsync } = useWriteContract();
@@ -32,6 +34,7 @@ export function MandateView() {
   const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash, error: writeError } =
     useMandateWrite();
 
+  const {state: lawState, error: lawError} = useMandateState(mandateId, isSuccess ? hash : undefined);
   const {data: guardianAddr} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "guardian", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
   const {data: heartbeatSilence} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "heartbeatMaxSilence", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
   const [capAgent, setCapAgent] = useState("");
@@ -47,7 +50,7 @@ export function MandateView() {
   const [revokeAddr, setRevokeAddr] = useState("");
   const [tierAddr, setTierAddr] = useState("");
   const [tierValue, setTierValue] = useState("");
-  const [tab, setTab] = useState<"overview" | "agents" | "limits" | "fund" | "withdraw" | "exceptions" | "relay">("overview");
+  const [tab, setTab] = useState<"overview" | "activity" | "agents" | "limits" | "fund" | "withdraw" | "exceptions" | "relay">(initialTab);
 
   useEffect(() => { if (isSuccess) void refetch(); }, [isSuccess, hash, refetch]);
   const handleLoad = () => {
@@ -135,7 +138,8 @@ export function MandateView() {
               {paused ? "Unpause" : "Pause"}
             </button>
           )}
-          <button onClick={() => refetch()} className="px-3 py-1 border rounded text-sm">
+          <Link href={`/m/${mandateId}`} className="px-3 py-1 border rounded text-sm">Public page</Link>
+          <button onClick={() => { void refetch(); void logs.reload(); }} className="px-3 py-1 border rounded text-sm">
             Refresh
           </button>
         </div>
@@ -143,7 +147,7 @@ export function MandateView() {
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 border-b">
-        {(["overview", "agents", "limits", "fund", "withdraw", "exceptions", "relay"] as const).map((t) => (
+        {(["overview", "activity", "agents", "limits", "fund", "withdraw", "exceptions", "relay"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -216,12 +220,19 @@ export function MandateView() {
               </>
             )}
           </div>
+          <h3 className="h2 pt-6">The rules</h3>
+          {lawError && <p className="error-text">Some controls could not be loaded: {lawError}</p>}
+          <Statute law={{rules, symbol: tokenSymbol, guardian: lawState?.guardian, heartbeatMaxSilence: lawState?.heartbeatMaxSilence, allowlist: lawState?.allowlist, denylist: lawState?.denylist, agentCaps: lawState?.agents, envelopes: lawState?.envelopes}} />
+          <p className="hint">Lists depend on complete event history from the configured deployment block.</p>
           <div>
             <span className="text-gray-500">Policy hash</span>
             <p className="font-mono text-xs break-all">{policyHash}</p>
           </div>
         </div>
       )}
+
+      {tab === "activity" && <section className="panel-block"><h2 className="h2">Activity</h2><ActivityFeed decisions={logs.decisions} loading={logs.loading} error={logs.error} symbol={tokenSymbol} /></section>}
+      {(tab === "agents" || tab === "withdraw") && !isOwner && <p className="notice">Only the owner can manage this section. Connect the owner’s wallet to make changes.</p>}
 
       {tab === "agents" && isOwner && (
         <div className="space-y-4">

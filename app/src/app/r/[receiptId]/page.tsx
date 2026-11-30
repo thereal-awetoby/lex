@@ -5,28 +5,45 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { usePublicClient } from "wagmi";
 import { formatUnits, hexToString, parseAbiItem, parseEventLogs } from "viem";
-import { MANDATE_ABI, REASON_CODES } from "@lex/sdk";
-import { useReceipt } from "@/hooks/useMandate";
-import { CHAIN_ID, CONTRACTS, DEPLOY_BLOCK, EXPLORER_URL } from "@/config/contracts";
+import { MANDATE_ABI } from "@lex/sdk";
+import { useMandateRead, useReceipt } from "@/hooks/useMandate";
+import { Shell } from "@/components/Shell";
+import { Message } from "@/components/Message";
+import { Seal } from "@/components/Seal";
+import {
+  VERDICT,
+  decisionKind,
+  reason,
+  shortHex,
+  tokenSymbol,
+} from "@/lib/law";
+import {
+  CHAIN_ID,
+  CONTRACTS,
+  DEPLOY_BLOCK,
+  EXPLORER_URL,
+  TOKENS,
+} from "@/config/contracts";
 
-const DECISION_LABELS = ["ALLOW", "REFUSE", "EXCEPTION"];
-const DECISION_COLORS: Record<string, string> = {
-  ALLOW: "text-green-700 bg-green-50",
-  REFUSE: "text-red-700 bg-red-50",
-  EXCEPTION: "text-yellow-700 bg-yellow-50",
-};
-const ZERO32 = "0x0000000000000000000000000000000000000000000000000000000000000000";
+const ZERO32 =
+  "0x0000000000000000000000000000000000000000000000000000000000000000";
 
 const SPEND_DECISION = parseAbiItem(
-  "event SpendDecision(uint256 indexed mandateId, uint256 indexed receiptId, uint8 decision, uint16 reasonCode, uint256 amount, address counterparty, bytes32 category)"
+  "event SpendDecision(uint256 indexed mandateId, uint256 indexed receiptId, uint8 decision, uint16 reasonCode, uint256 amount, address counterparty, bytes32 category)",
 );
 
 export default function ReceiptPage() {
   const params = useParams();
   const raw = params.receiptId as string | undefined;
-  const receiptId = raw && /^\d+$/.test(raw) ? BigInt(raw) : undefined;
-  const { data, isLoading } = useReceipt(receiptId);
-  const client = usePublicClient({chainId: CHAIN_ID});
+  const receiptId =
+    raw &&
+    /^\d{1,78}$/.test(raw) &&
+    BigInt(raw) > 0n &&
+    BigInt(raw) < 2n ** 256n
+      ? BigInt(raw)
+      : undefined;
+  const { data, isLoading, error } = useReceipt(receiptId);
+  const client = usePublicClient({ chainId: CHAIN_ID });
   const [txHash, setTxHash] = useState<`0x${string}`>();
 
   // The receipt struct has no tx hash; find the transaction from the indexed event
@@ -41,9 +58,13 @@ export default function ReceiptPage() {
         args: { receiptId },
         fromBlock: DEPLOY_BLOCK,
       })
-      .then((logs) => { if (active) setTxHash(logs[0]?.transactionHash ?? undefined); })
+      .then((logs) => {
+        if (active) setTxHash(logs[0]?.transactionHash ?? undefined);
+      })
       .catch(() => {});
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [client, receiptId]);
 
   const [relayer, setRelayer] = useState<`0x${string}`>();
@@ -51,96 +72,199 @@ export default function ReceiptPage() {
     let active = true;
     setRelayer(undefined);
     if (client && txHash && receiptId !== undefined) {
-      client.getTransactionReceipt({hash: txHash}).then((tx) => {
-        const logs = tx.logs.filter(l => l.address.toLowerCase() === CONTRACTS.mandate.toLowerCase());
-        const events = parseEventLogs({abi: MANDATE_ABI, logs, eventName: "SpendIntentExecuted"});
-        const matching = events.find(e => e.args.receiptId === receiptId);
-        if (active) setRelayer(matching?.args.relayer);
-      }).catch(() => {});
+      client
+        .getTransactionReceipt({ hash: txHash })
+        .then((tx) => {
+          const logs = tx.logs.filter(
+            (l) => l.address.toLowerCase() === CONTRACTS.mandate.toLowerCase(),
+          );
+          const events = parseEventLogs({
+            abi: MANDATE_ABI,
+            logs,
+            eventName: "SpendIntentExecuted",
+          });
+          const matching = events.find((e) => e.args.receiptId === receiptId);
+          if (active) setRelayer(matching?.args.relayer);
+        })
+        .catch(() => {});
     }
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [client, txHash, receiptId]);
 
-  if (receiptId === undefined) return <Message text="Invalid receipt id" />;
-  if (isLoading) return <Message text="Loading receipt..." />;
-
+  const receiptMandateId = (data as any)?.mandateId as bigint | undefined;
+  const { data: mandate } = useMandateRead(receiptMandateId);
+  if (receiptId === undefined)
+    return (
+      <Message
+        title="That isn’t a receipt number"
+        text="Receipt numbers are positive whole numbers."
+      />
+    );
+  if (isLoading)
+    return (
+      <Message
+        title={`Receipt ${raw}`}
+        text="Reading it from the chain…"
+        back={false}
+      />
+    );
+  if (error)
+    return <Message title="Couldn’t read the receipt" text={error.message} />;
   const r = data as any;
-  if (!r || r.receiptId === 0n) return <Message text={`Receipt #${raw} not found`} />;
-
-  const decision = DECISION_LABELS[Number(r.decision)] || "UNKNOWN";
-  const reason = REASON_CODES[Number(r.reasonCode)] || `CODE_${r.reasonCode}`;
+  if (!r || r.receiptId === 0n)
+    return (
+      <Message
+        title={`Receipt ${raw} doesn’t exist`}
+        text="Check the number."
+      />
+    );
+  const kind = decisionKind(r.decision),
+    why = reason(Number(r.reasonCode)),
+    symbol = tokenSymbol(r.token, TOKENS);
   const isEscrow = r.txRef !== ZERO32;
-
+  const currentPolicy = (mandate as any)?.[4] as string | undefined;
   return (
-    <main className="min-h-screen max-w-lg mx-auto px-4 py-8">
-      <h1 className="text-xl font-semibold mb-1">Lex receipt #{r.receiptId.toString()}</h1>
-      <p className="text-sm text-gray-500 mb-6">On-chain record of a spend decision</p>
-
-      <div className={`inline-block px-3 py-1 rounded text-sm font-medium mb-4 ${DECISION_COLORS[decision] || ""}`}>
-        {decision}
-        {decision === "REFUSE" && <span className="font-normal"> · {reason}</span>}
-      </div>
-
-      <div className="space-y-3 text-sm">
-        <Row label="Mandate">
-          <Link href={`/m/${r.mandateId}`} className="underline">
-            #{r.mandateId.toString()}
-          </Link>
-        </Row>
-        <Row label="Amount" value={`${formatUnits(r.amount, 6)}`} />
-        <Row label="Counterparty" value={r.counterparty} mono />
-        <Row label="Category" value={categoryLabel(r.category)} />
-        {r.ref !== ZERO32 && <Row label="Reference" value={r.ref} mono />}
-        {r.exceptionId > 0n && <Row label="Exception" value={`#${r.exceptionId.toString()}`} />}
-        {r.hspOrderId !== ZERO32 && <Row label="HSP order id (keccak256 of payment request id)" value={r.hspOrderId} mono />}
-        {isEscrow && <Row label="Escrow" value={`#${BigInt(r.txRef).toString()}`} />}
-        <Row label="Policy hash (rules in force)" value={r.policyHash} mono />
-        <Row label="Agent" value={r.agent} mono />
-        <Row label="Token" value={r.token} mono />
-        <Row label="Time" value={new Date(Number(r.timestamp) * 1000).toISOString()} />
-        {relayer && <Row label="Submitted by relayer" value={relayer} mono />}
-        <Row label="Transaction">
-          {txHash ? (
-            <a href={`${EXPLORER_URL}/tx/${txHash}`} target="_blank" rel="noopener" className="underline font-mono text-xs break-all">
-              {txHash}
-            </a>
-          ) : (
-            <span className="text-gray-400">looking up...</span>
+    <Shell>
+      <header className="doc-head">
+        <div>
+          <p className="doc-kicker">Receipt {r.receiptId.toString()}</p>
+          <h1 className={`verdict is-${kind}`}>{VERDICT[kind]}</h1>
+          {kind === "refuse" && (
+            <p className="cite">
+              {why.section ? (
+                <>
+                  <Link href={`/m/${r.mandateId}#s${why.section}`}>
+                    §{why.section}
+                  </Link>
+                  :{" "}
+                </>
+              ) : null}
+              {why.text}. <span className="code">{why.code}</span>
+            </p>
           )}
-        </Row>
-      </div>
-
-      <p className="mt-6 pt-4 border-t text-xs text-gray-400">
-        Read directly from the Mandate contract{" "}
-        <a href={`${EXPLORER_URL}/address/${CONTRACTS.mandate}`} target="_blank" rel="noopener" className="underline font-mono">
-          {CONTRACTS.mandate}
-        </a>{" "}
-        via <code>getReceipt({r.receiptId.toString()})</code>.
-      </p>
-    </main>
-  );
-}
-
-function Message({ text }: { text: string }) {
-  return <div className="p-8 text-center text-gray-500">{text}</div>;
-}
-
-function Row({
-  label,
-  value,
-  mono,
-  children,
-}: {
-  label: string;
-  value?: string;
-  mono?: boolean;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <span className="text-gray-500">{label}</span>
-      {children ? <div>{children}</div> : <p className={`break-all ${mono ? "font-mono text-xs" : ""}`}>{value}</p>}
-    </div>
+          {kind === "allow" && (
+            <p className="cite">
+              The contract allowed this attempt under its checks at execution.
+            </p>
+          )}
+          {kind === "exception" && (
+            <p className="cite">
+              Paid under exception {r.exceptionId.toString()}.
+            </p>
+          )}
+          <p className="amount-line">
+            {kind === "refuse"
+              ? "Requested"
+              : isEscrow
+                ? "Locked in escrow"
+                : kind === "exception" || kind === "allow"
+                  ? "Paid"
+                  : "Amount"}
+            :{" "}
+            <strong>
+              {formatUnits(r.amount, 6)} {symbol}
+            </strong>{" "}
+            to <span className="hex">{r.counterparty}</span> from{" "}
+            <Link href={`/m/${r.mandateId}`}>
+              mandate {r.mandateId.toString()}
+            </Link>
+            .
+          </p>
+          {kind === "refuse" && (
+            <p className="small muted">
+              No payment was made by this refused attempt. The linked section
+              describes the current mandate and may have changed.
+            </p>
+          )}
+        </div>
+        <figure className="seal-figure">
+          <Seal hash={r.policyHash} size={196} animate />
+          <figcaption>
+            Decorative seal derived from receipt rules hash{" "}
+            <span className="hex">{shortHex(r.policyHash)}</span>.{" "}
+            {currentPolicy === undefined
+              ? "Current rules hash unavailable."
+              : currentPolicy.toLowerCase() === r.policyHash.toLowerCase()
+                ? "The current rules hash matches."
+                : "The current rules hash differs."}{" "}
+            Lists and other separately managed controls are not included.
+          </figcaption>
+        </figure>
+      </header>
+      <section className="section">
+        <div className="section-head">
+          <h2 className="h2">Details</h2>
+        </div>
+        <dl className="details">
+          <dt>Agent</dt>
+          <dd className="hex">{r.agent}</dd>
+          <dt>Counterparty</dt>
+          <dd className="hex">{r.counterparty}</dd>
+          <dt>Amount</dt>
+          <dd>
+            {formatUnits(r.amount, 6)} {symbol}{" "}
+            <span className="hex muted">{r.token}</span>
+          </dd>
+          <dt>Category</dt>
+          <dd>{categoryLabel(r.category)}</dd>
+          {r.ref !== ZERO32 && (
+            <>
+              <dt>Reference</dt>
+              <dd className="hex">{r.ref}</dd>
+            </>
+          )}
+          {r.exceptionId > 0n && (
+            <>
+              <dt>Exception</dt>
+              <dd>{r.exceptionId.toString()}</dd>
+            </>
+          )}
+          {r.hspOrderId !== ZERO32 && (
+            <>
+              <dt>HSP order (payment request id hash)</dt>
+              <dd className="hex">{r.hspOrderId}</dd>
+            </>
+          )}
+          {isEscrow && (
+            <>
+              <dt>Escrow</dt>
+              <dd>{BigInt(r.txRef).toString()}</dd>
+            </>
+          )}
+          <dt>Time</dt>
+          <dd>{new Date(Number(r.timestamp) * 1000).toISOString()}</dd>
+          {relayer && (
+            <>
+              <dt>Submitted by relayer</dt>
+              <dd className="hex">{relayer}</dd>
+            </>
+          )}
+          <dt>Rules hash</dt>
+          <dd className="hex">{r.policyHash}</dd>
+          <dt>Transaction</dt>
+          <dd>
+            {txHash ? (
+              <a
+                className="hex"
+                href={`${EXPLORER_URL}/tx/${txHash}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {txHash}
+              </a>
+            ) : (
+              <span className="muted">Not found in available logs.</span>
+            )}
+          </dd>
+        </dl>
+        <p className="small muted mt-4">
+          Read from the Mandate contract using getReceipt(
+          {r.receiptId.toString()}).
+        </p>
+      </section>
+    </Shell>
   );
 }
 

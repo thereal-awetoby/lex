@@ -1,65 +1,131 @@
 "use client";
-
-import { useState } from "react";
 import Link from "next/link";
-import { ConnectWallet } from "@/components/ConnectWallet";
-import { CreateMandate } from "@/components/CreateMandate";
-import { MandateView } from "@/components/MandateView";
-import { CONTRACTS, EXPLORER_URL } from "@/config/contracts";
-
-const configuredDemo = process.env.NEXT_PUBLIC_DEMO_MANDATE_ID || "";
-const DEMO_MANDATE_ID = /^\d{1,78}$/.test(configuredDemo) && BigInt(configuredDemo) > 0n && BigInt(configuredDemo) < 2n ** 256n
-  ? BigInt(configuredDemo).toString() : undefined;
-
+import { Shell } from "@/components/Shell";
+import { Seal } from "@/components/Seal";
+import { ActivityFeed } from "@/components/ActivityFeed";
+import { useMandateRead, useReceipt } from "@/hooks/useMandate";
+import { useMandateLogs } from "@/hooks/useMandateLogs";
+import { EXPLORER_URL, TOKENS } from "@/config/contracts";
+import {
+  VERDICT,
+  citation,
+  decisionKind,
+  fmtAmount,
+  shortHex,
+  tokenSymbol,
+} from "@/lib/law";
+const configured = process.env.NEXT_PUBLIC_DEMO_MANDATE_ID || "";
+const demoId =
+  /^\d{1,78}$/.test(configured) &&
+  BigInt(configured) > 0n &&
+  BigInt(configured) < 2n ** 256n
+    ? BigInt(configured)
+    : undefined;
 export default function Home() {
-  const [view, setView] = useState<"create" | "manage">("create");
-
+  const { data } = useMandateRead(demoId);
+  const logs = useMandateLogs(demoId);
+  const latest = logs.decisions[0];
+  const { data: receipt } = useReceipt(latest?.receiptId);
+  const symbol = tokenSymbol((data as any)?.[2], TOKENS);
+  const policyHash = receipt?.policyHash;
   return (
-    <main className="min-h-screen max-w-2xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-2">
-        <h1 className="text-xl font-semibold">Lex</h1>
-        <ConnectWallet />
-      </div>
-      <p className="text-sm text-gray-500 mb-6">
-        Spending mandates for AI agents on HashKey Chain. Authorized payment decisions are checked on-chain and recorded in receipts.
-      </p>
-
-      {(DEMO_MANDATE_ID || CONTRACTS.mandate) && (
-        <div className="mb-8 p-3 border rounded text-sm space-y-1">
-          {DEMO_MANDATE_ID && (
-            <p>
-              See a mandate without a wallet: <Link href={`/m/${DEMO_MANDATE_ID}`} className="underline">mandate #{DEMO_MANDATE_ID}</Link>.
-              Explore its rules, limits and decision history.
-            </p>
-          )}
-          {CONTRACTS.mandate && (
-            <p className="text-gray-500">Contract: <a href={`${EXPLORER_URL}/address/${CONTRACTS.mandate}`}
-              target="_blank" rel="noopener noreferrer" className="underline font-mono text-xs break-all">{CONTRACTS.mandate}</a></p>
-          )}
+    <Shell current="home">
+      <section className="hero">
+        <div className="hero-copy">
+          <h1 className="title">Give an AI agent a budget it can’t exceed.</h1>
+          <p className="lead">
+            An owner funds a mandate on HashKey Chain and binds agent keys to
+            it. The contract checks authorized payment attempts against the
+            owner’s rules and records decisions as receipts.
+          </p>
+          <div className="actions">
+            {demoId !== undefined && (
+              <Link className="btn" href={`/m/${demoId}`}>
+                Open the demo mandate
+              </Link>
+            )}
+            <Link
+              className={`btn${demoId !== undefined ? " btn-quiet" : ""}`}
+              href="/console"
+            >
+              Open the console
+            </Link>
+          </div>
         </div>
+        {demoId !== undefined && (
+          <aside className="slip" aria-label="Latest decision">
+            {policyHash && (
+              <Seal hash={policyHash} size={190} className="slip-seal" />
+            )}
+            <p className="slip-label">
+              Latest decision on mandate {demoId.toString()}
+            </p>
+            {logs.error ? (
+              <p className="error-text">
+                Couldn’t read decisions: {logs.error}
+              </p>
+            ) : !latest ? (
+              <p className="slip-cite">
+                {logs.loading
+                  ? "Reading from the chain…"
+                  : "No decisions found."}
+              </p>
+            ) : (
+              <>
+                <p
+                  className={`slip-verdict is-${decisionKind(latest.decision)}`}
+                >
+                  {VERDICT[decisionKind(latest.decision)]}
+                </p>
+                <p className="slip-amount">
+                  {fmtAmount(latest.amount)} {symbol} to{" "}
+                  <span className="hex" title={latest.counterparty}>
+                    {shortHex(latest.counterparty)}
+                  </span>
+                </p>
+                <p className="slip-cite">
+                  {latest.decision === 0
+                    ? "Within the rules."
+                    : latest.decision === 2
+                      ? "Paid under an approved exception."
+                      : latest.decision === 1
+                        ? `${citation(latest.reasonCode)}.`
+                        : "Unknown decision."}
+                </p>
+                <div className="slip-foot">
+                  <Link href={`/r/${latest.receiptId}`}>
+                    Receipt {latest.receiptId.toString()}
+                  </Link>
+                  <a
+                    href={`${EXPLORER_URL}/tx/${latest.txHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Transaction {shortHex(latest.txHash)}
+                  </a>
+                </div>
+              </>
+            )}
+          </aside>
+        )}
+      </section>
+      {demoId !== undefined && logs.decisions.length > 1 && (
+        <section className="section">
+          <div className="section-head">
+            <h2 className="h2">
+              Recent decisions on mandate {demoId.toString()}
+            </h2>
+            <Link href={`/m/${demoId}`}>Rules and decisions</Link>
+          </div>
+          <ActivityFeed
+            decisions={logs.decisions}
+            loading={logs.loading}
+            error={logs.error}
+            symbol={symbol}
+            limit={6}
+          />
+        </section>
       )}
-
-      <nav className="flex gap-1 mb-6 border-b">
-        <button
-          onClick={() => setView("create")}
-          className={`px-4 py-2 text-sm ${
-            view === "create" ? "border-b-2 border-black font-medium" : "text-gray-500"
-          }`}
-        >
-          Create
-        </button>
-        <button
-          onClick={() => setView("manage")}
-          className={`px-4 py-2 text-sm ${
-            view === "manage" ? "border-b-2 border-black font-medium" : "text-gray-500"
-          }`}
-        >
-          Manage
-        </button>
-      </nav>
-
-      {view === "create" && <CreateMandate />}
-      {view === "manage" && <MandateView />}
-    </main>
+    </Shell>
   );
 }

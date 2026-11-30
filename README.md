@@ -14,11 +14,11 @@ No mainnet deployment or verified source has been recorded yet. The app URL, con
 
 Once a deployment and demo mandate are configured:
 
-1. Open the app's demo mandate link (no wallet required) and review its rules and activity.
-2. Open a refused decision and inspect its reason and explorer transaction.
+1. Open the app's demo mandate link (no wallet required) and review its numbered rules and activity.
+2. Open a refused decision and inspect its reason, section and explorer transaction. The seal is decorative and derived from its rules hash.
 3. On the public mandate page, use the payment checker to test an amount over its cap without sending a transaction.
 4. Review the [proof run](docs/MAINNET_PROOFS.md#results) for live receipts and transactions once recorded.
-5. With a wallet on HashKey Chain, create and fund a mandate, then configure limits in the owner console.
+5. With a wallet on HashKey Chain, create and fund a mandate at `/console`, then configure limits in the owner console.
 
 ## How enforcement works
 

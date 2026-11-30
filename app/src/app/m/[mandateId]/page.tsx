@@ -1,169 +1,252 @@
 "use client";
-
 import { useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { formatUnits, isAddress, parseUnits } from "viem";
-import { REASON_CODES, encodeCategory } from "@lex/sdk";
+import { isAddress, parseUnits } from "viem";
+import { encodeCategory } from "@lex/sdk";
 import { useCanSpend, useMandateRead } from "@/hooks/useMandate";
 import { useMandateLogs } from "@/hooks/useMandateLogs";
+import { useMandateState } from "@/hooks/useMandateState";
 import { ActivityFeed } from "@/components/ActivityFeed";
+import { DecisionMark } from "@/components/DecisionMark";
 import { LimitsSummary } from "@/components/LimitsSummary";
-import { EXPLORER_URL } from "@/config/contracts";
-
-const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
-const RAILS = ["HSP", "Direct", "HSP then direct"];
-
+import { Message } from "@/components/Message";
+import { Seal } from "@/components/Seal";
+import { Shell } from "@/components/Shell";
+import { Statute } from "@/components/Statute";
+import { EXPLORER_URL, TOKENS } from "@/config/contracts";
+import { fmtAmount, reason, shortHex, tokenSymbol } from "@/lib/law";
+const ZERO = "0x0000000000000000000000000000000000000000";
 export default function MandatePublicPage() {
-  const params = useParams();
-  const raw = params.mandateId as string | undefined;
-  const mandateId = raw && /^\d+$/.test(raw) ? BigInt(raw) : undefined;
-  const { data, isLoading } = useMandateRead(mandateId);
-  const logs = useMandateLogs(mandateId);
-
-  if (mandateId === undefined) return <Message text="Invalid mandate id" />;
-  if (isLoading) return <Message text="Loading mandate..." />;
-  if (!data || (data as any)[0] === ZERO_ADDRESS) return <Message text={`Mandate #${raw} not found`} />;
-
+  const raw = useParams().mandateId as string | undefined;
+  const id =
+    raw &&
+    /^\d{1,78}$/.test(raw) &&
+    BigInt(raw) > 0n &&
+    BigInt(raw) < 2n ** 256n
+      ? BigInt(raw)
+      : undefined;
+  const { data, isLoading, error } = useMandateRead(id);
+  const logs = useMandateLogs(id);
+  const {
+    state,
+    error: stateError,
+    loading: stateLoading,
+  } = useMandateState(id);
+  if (id === undefined)
+    return (
+      <Message
+        title="That isn’t a mandate number"
+        text="Mandate numbers are positive whole numbers."
+      />
+    );
+  if (isLoading)
+    return (
+      <Message
+        title={`Mandate ${raw}`}
+        text="Reading it from the chain…"
+        back={false}
+      />
+    );
+  if (error)
+    return <Message title="Couldn’t read the mandate" text={error.message} />;
+  if (!data || (data as any)[0] === ZERO)
+    return (
+      <Message
+        title={`Mandate ${raw} doesn’t exist`}
+        text="Check the number or create a mandate in the console."
+      />
+    );
   const [owner, paused, token, balance, policyHash, rules] = data as any;
-  const fmt = (v: bigint) => (v === 0n ? "none" : formatUnits(v, 6));
-
+  const symbol = tokenSymbol(token, TOKENS);
   return (
-    <main className="min-h-screen max-w-2xl mx-auto px-4 py-8 space-y-8">
-      <div>
-        <h1 className="text-xl font-semibold mb-1">Lex mandate #{mandateId.toString()}</h1>
-        <p className="text-sm text-gray-500">Spending rules an agent cannot step outside of</p>
-        {paused && (
-          <div className="mt-3 px-3 py-1 bg-red-50 text-red-700 text-sm rounded inline-block">PAUSED</div>
-        )}
-      </div>
-
-      <section className="grid grid-cols-2 gap-3 text-sm">
-        <Row label="Owner" value={owner} mono />
-        <Row label="Balance" value={formatUnits(balance, 6)} />
-        <Row label="Per-payment cap" value={fmt(rules.perTxCap)} />
-        <Row label="Rolling window cap" value={`${fmt(rules.rollingWindowCap)} / ${Number(rules.rollingWindowDuration || 86400n) / 3600}h`} />
-        <Row label="Per-counterparty cap" value={fmt(rules.perCounterpartyCap)} />
-        <Row label="Per-category cap" value={fmt(rules.perCategoryCap)} />
-        <Row label="Absolute ceiling" value={fmt(rules.absoluteCeiling)} />
-        <Row label="Cooldown" value={`${rules.cooldownSeconds.toString()}s`} />
-        <Row
-          label="Min counterparty tier"
-          value={rules.minCounterpartyTier > 0n ? rules.minCounterpartyTier.toString() : "none"}
-        />
-        <Row
-          label="Exceptions"
-          value={
-            Number(rules.exceptionMode) === 0
-              ? "Hard law: none possible"
-              : `Governed: ${
-                  rules.exceptionApprovalThreshold > 0
-                    ? `${rules.exceptionApprovalThreshold} approval(s)`
-                    : rules.exceptionTimeDelay > 0n
-                    ? `1 approval + ${rules.exceptionTimeDelay.toString()}s delay`
-                    : "owner approval"
-                }`
-          }
-        />
-        <Row
-          label="Rule change timelock"
-          value={rules.timelockForRuleChange > 0n ? `${rules.timelockForRuleChange.toString()}s` : "none"}
-        />
-        <Row label="Preferred rail" value={RAILS[Number(rules.preferredRail)] || "?"} />
-        <Row label="Token" value={token} mono />
-        <div className="col-span-2">
-          <Row label="Policy hash" value={policyHash} mono />
+    <Shell>
+      <header className="doc-head">
+        <div>
+          <h1 className="title">Mandate {id.toString()}</h1>
+          <div className="doc-meta">
+            <p className={`status${paused ? " is-paused" : ""}`}>
+              {paused ? "Paused" : "Active"}
+            </p>
+            <p className="lead">
+              Holds {fmtAmount(balance)} {symbol}. Owned by{" "}
+              <a
+                className="hex"
+                href={`${EXPLORER_URL}/address/${owner}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={owner}
+              >
+                {shortHex(owner)}
+              </a>
+              .
+            </p>
+            <p>
+              <Link href={`/console?m=${id}`}>Manage in the console</Link>
+            </p>
+          </div>
         </div>
+        <figure className="seal-figure">
+          <Seal hash={policyHash} size={184} />
+          <figcaption>
+            Decorative seal derived from the rules hash{" "}
+            <span className="hex">{shortHex(policyHash)}</span>. Separately
+            managed limits and lists are not included in the hash.
+          </figcaption>
+        </figure>
+      </header>
+      <section className="section">
+        <div className="section-head">
+          <h2 className="h2">The rules</h2>
+        </div>
+        {stateError && (
+          <p className="error-text">
+            Some controls could not be loaded: {stateError}
+          </p>
+        )}
+        {stateLoading && (
+          <p className="muted">Loading separately managed controls…</p>
+        )}
+        <Statute
+          law={{
+            rules,
+            symbol,
+            guardian: state?.guardian,
+            heartbeatMaxSilence: state?.heartbeatMaxSilence,
+            allowlist: state?.allowlist,
+            denylist: state?.denylist,
+            agentCaps: state?.agents,
+            envelopes: state?.envelopes,
+          }}
+        />
+        <p className="hint">
+          List discovery depends on complete RPC event history from the
+          configured deployment block.
+        </p>
       </section>
-
-      <section><h2 className="font-medium mb-2">Agents and limits</h2><LimitsSummary mandateId={mandateId} /></section>
-
-      <PaymentCheck mandateId={mandateId} />
-
-      <section>
-        <h2 className="font-medium mb-2">Decisions</h2>
-        <ActivityFeed decisions={logs.decisions} loading={logs.loading} error={logs.error} />
+      <section className="section">
+        <div className="section-head">
+          <h2 className="h2">Agents and budgets</h2>
+        </div>
+        <LimitsSummary mandateId={id} />
       </section>
-
-      <p className="text-xs text-gray-400">
-        All values are read from the chain.{" "}
-        <a href={`${EXPLORER_URL}/address/${owner}`} target="_blank" rel="noopener" className="underline">
-          Owner on the explorer
-        </a>
-      </p>
-    </main>
+      <section className="section">
+        <div className="section-head">
+          <div>
+            <h2 className="h2">Check a payment</h2>
+            <p className="section-note">
+              Calls canSpend without sending a transaction; it does not check
+              agent binding, agent caps or heartbeat.
+            </p>
+          </div>
+        </div>
+        <PaymentCheck mandateId={id} symbol={symbol} />
+      </section>
+      <section className="section">
+        <div className="section-head">
+          <div>
+            <h2 className="h2">Decisions</h2>
+            <p className="section-note">
+              Authorized attempts with receipts, subject to RPC log
+              availability.
+            </p>
+          </div>
+        </div>
+        <ActivityFeed
+          decisions={logs.decisions}
+          loading={logs.loading}
+          error={logs.error}
+          symbol={symbol}
+        />
+      </section>
+    </Shell>
   );
 }
-
-/** Runs the contract's canSpend view so anyone can see what the agent would be allowed to do */
-function PaymentCheck({ mandateId }: { mandateId: bigint }) {
+function PaymentCheck({
+  mandateId,
+  symbol,
+}: {
+  mandateId: bigint;
+  symbol: string;
+}) {
   const [amount, setAmount] = useState("");
   const [counterparty, setCounterparty] = useState("");
   const [category, setCategory] = useState("compute");
-
   let parsed: bigint | undefined;
   try {
-    parsed = amount ? parseUnits(amount, 6) : undefined;
-  } catch {
-    parsed = undefined;
-  }
-  const valid = parsed !== undefined && isAddress(counterparty) && category.length > 0 && new TextEncoder().encode(category).length <= 32;
-
-  const { data, isFetching } = useCanSpend(
+    if (/^\d+(?:\.\d{1,6})?$/.test(amount)) parsed = parseUnits(amount, 6);
+  } catch {}
+  const valid =
+    parsed !== undefined &&
+    parsed < 2n ** 256n &&
+    isAddress(counterparty) &&
+    !!category &&
+    new TextEncoder().encode(category).length <= 32;
+  const { data, isFetching, error } = useCanSpend(
     valid ? mandateId : undefined,
     valid ? parsed : undefined,
     valid ? (counterparty as `0x${string}`) : undefined,
-    valid ? encodeCategory(category) : undefined
+    valid ? encodeCategory(category) : undefined,
   );
-  const result = data as readonly [boolean, number] | undefined;
-
+  const r = data as readonly [boolean, number] | undefined;
+  const why = r && !r[0] ? reason(Number(r[1])) : undefined;
   return (
-    <section className="space-y-2">
-      <h2 className="font-medium">Check a payment</h2>
-      <p className="text-sm text-gray-500">Calls the contract's canSpend. Nothing is sent.</p>
-      <div className="grid grid-cols-3 gap-2">
-        <input
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          placeholder="Amount"
-          className="px-3 py-2 border rounded text-sm"
-        />
-        <input
-          value={counterparty}
-          onChange={(e) => setCounterparty(e.target.value)}
-          placeholder="Counterparty 0x..."
-          className="px-3 py-2 border rounded text-sm font-mono"
-        />
-        <input
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          placeholder="Category"
-          className="px-3 py-2 border rounded text-sm"
-        />
+    <div className="panel-block">
+      <div className="inline-form">
+        <label className="field">
+          <span className="field-label">Amount ({symbol})</span>
+          <input
+            className="input num"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            inputMode="decimal"
+            placeholder="0.00"
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">To</span>
+          <input
+            className="input hex"
+            value={counterparty}
+            onChange={(e) => setCounterparty(e.target.value)}
+            placeholder="0x…"
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Category</span>
+          <input
+            className="input"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          />
+        </label>
       </div>
-      {valid && (
-        <p className="text-sm">
-          {isFetching || !result ? (
-            <span className="text-gray-500">Checking...</span>
-          ) : result[0] ? (
-            <span className="text-green-700">Allowed</span>
-          ) : (
-            <span className="text-red-700">Refused: {REASON_CODES[Number(result[1])] || result[1]}</span>
-          )}
-        </p>
-      )}
-    </section>
-  );
-}
-
-function Message({ text }: { text: string }) {
-  return <div className="p-8 text-center text-gray-500">{text}</div>;
-}
-
-function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div>
-      <span className="text-gray-500">{label}</span>
-      <p className={`break-all ${mono ? "font-mono text-xs" : ""}`}>{value}</p>
+      <div aria-live="polite">
+        {!valid ? (
+          <p className="small muted">
+            Enter a valid amount, address and category.
+          </p>
+        ) : error ? (
+          <p className="error-text">Couldn’t check: {error.message}</p>
+        ) : isFetching || !r ? (
+          <p className="muted">Asking the contract…</p>
+        ) : r[0] ? (
+          <p className="notice is-allow">
+            <DecisionMark decision={0} /> Current mandate-level checks pass;
+            agent-specific checks still apply.
+          </p>
+        ) : (
+          <p className="notice is-refuse">
+            <DecisionMark decision={1} />{" "}
+            {why?.section ? (
+              <>
+                <a href={`#s${why.section}`}>§{why.section}</a>:{" "}
+              </>
+            ) : null}
+            {why?.text}. <span className="code">{why?.code}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { usePublicClient } from "wagmi";
 import { parseAbiItem } from "viem";
 import { CHAIN_ID, CONTRACTS, DEPLOY_BLOCK } from "@/config/contracts";
@@ -18,6 +18,7 @@ export interface DecisionLog {
   reasonCode: number;
   amount: bigint;
   counterparty: `0x${string}`;
+  category: `0x${string}`;
   txHash: `0x${string}`;
   blockNumber: bigint;
 }
@@ -28,9 +29,12 @@ export function useMandateLogs(mandateId: bigint | undefined) {
   const [exceptionIds, setExceptionIds] = useState<bigint[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const generation = useRef(0);
 
   const load = useCallback(async () => {
-    if (!client || mandateId === undefined || !CONTRACTS.mandate) return;
+    const seq = ++generation.current;
+    setDecisions([]); setExceptionIds([]); setError(undefined);
+    if (!client || mandateId === undefined || !CONTRACTS.mandate) { setLoading(false); return; }
     setLoading(true);
     setError(undefined);
     try {
@@ -48,6 +52,7 @@ export function useMandateLogs(mandateId: bigint | undefined) {
           fromBlock: DEPLOY_BLOCK,
         }),
       ]);
+      if (seq !== generation.current) return;
       setDecisions(
         spendLogs
           .map((l) => ({
@@ -56,6 +61,7 @@ export function useMandateLogs(mandateId: bigint | undefined) {
             reasonCode: Number(l.args.reasonCode),
             amount: l.args.amount!,
             counterparty: l.args.counterparty!,
+            category: l.args.category!,
             txHash: l.transactionHash!,
             blockNumber: l.blockNumber!,
           }))
@@ -63,14 +69,15 @@ export function useMandateLogs(mandateId: bigint | undefined) {
       );
       setExceptionIds(excLogs.map((l) => l.args.exceptionId!).reverse());
     } catch (e: any) {
-      setError(e?.shortMessage || e?.message || "Failed to load logs");
+      if (seq === generation.current) setError(e?.shortMessage || e?.message || "Failed to load logs");
     } finally {
-      setLoading(false);
+      if (seq === generation.current) setLoading(false);
     }
   }, [client, mandateId]);
 
   useEffect(() => {
-    load();
+    void load();
+    return () => { generation.current++; };
   }, [load]);
 
   return { decisions, exceptionIds, loading, error, reload: load };
