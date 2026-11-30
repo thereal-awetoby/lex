@@ -1,4 +1,11 @@
 import type { Metadata } from "next";
+// Fontsource bundles these fonts with the app, so builds and visitors need no Google Fonts connection.
+import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/newsreader/opsz-italic.css";
+import "@fontsource-variable/public-sans/wght.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./globals.css";
 import { Providers } from "./providers";
 

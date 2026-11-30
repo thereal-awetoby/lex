@@ -33,9 +33,9 @@ body {
   --allow: #17684c;
   --refuse: #b3261e;
   --exception: #8a5a00;
-  --serif: Georgia, "Times New Roman", serif;
-  --sans: system-ui, sans-serif;
-  --mono: ui-monospace, monospace;
+  --serif: "Newsreader Variable", Georgia, "Times New Roman", serif;
+  --sans: "Public Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   --gutter: clamp(20px, 5vw, 56px);
 }
 body {
@@ -58,11 +58,11 @@ a:hover {
   background: #cfe0d7;
 }
 .title {
-  font: 600 clamp(38px, 5.2vw, 56px) / 1.04 var(--serif);
+  font: 480 clamp(38px, 5.2vw, 56px) / 1.04 var(--serif);
   letter-spacing: -0.012em;
 }
 .h2 {
-  font: 600 27px/1.15 var(--serif);
+  font: 500 27px/1.15 var(--serif);
 }
 .h3 {
   font-weight: 600;
@@ -85,6 +85,10 @@ a:hover {
   font-family: var(--mono);
   overflow-wrap: anywhere;
 }
+.hex { font-size: 0.9em; }
+.code { font-size: 0.86em; }
+/* Only explicitly abbreviated values are unbroken; full hashes must wrap. */
+.hex.is-short { white-space: nowrap; }
 .num {
   font-variant-numeric: tabular-nums;
 }
@@ -269,7 +273,7 @@ a:hover {
 }
 .slip-verdict {
   margin-top: 26px;
-  font: 600 46px/1 var(--serif);
+  font: 540 46px/1 var(--serif);
 }
 .slip-amount {
   margin-top: 12px;
@@ -367,7 +371,7 @@ a:hover {
 }
 .verdict {
   margin-top: 10px;
-  font: 600 clamp(54px, 9vw, 96px) / 0.95 var(--serif);
+  font: 540 clamp(54px, 9vw, 96px) / 0.95 var(--serif);
 }
 .cite {
   margin-top: 18px;
@@ -405,7 +409,7 @@ a:hover {
   stroke-opacity: 0.55;
 }
 .seal-text {
-  font: 4.7px var(--mono);
+  font: 4.4px var(--mono);
   fill: var(--seal);
 }
 .seal-draw {
@@ -612,7 +616,7 @@ a:hover {
   background: var(--ink);
 }
 .create-layout form > h2 {
-  font: 600 27px/1.15 var(--serif);
+  font: 500 27px/1.15 var(--serif);
 }
 
 .pending {padding:24px; border:1px solid var(--rule); border-radius:10px; background:var(--paper-raised); margin:24px 0;}
