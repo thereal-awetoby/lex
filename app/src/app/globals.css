@@ -683,3 +683,7 @@ a:hover {
   .wordmark-sub { display: none; }
   .wallet-switch { max-width: calc(100vw - 145px); line-height: 1.2; padding: 4px 10px; }
 }
+.net-switch{display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:var(--wash)}
+.site-nav .net-switch a{padding:4px 10px;border-radius:6px;font-size:13px;font-weight:500;text-decoration:none}
+.site-nav .net-switch a[aria-current="true"]{background:var(--paper-raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--rule)}
+.net-tag{padding:3px 10px;border-radius:999px;background:var(--wash);color:var(--exception);font-size:13px;font-weight:500}

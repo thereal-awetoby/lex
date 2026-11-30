@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { injected, useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
-import { APP_CHAIN } from "@/config/wagmi";
-import { EXPLORER_URL } from "@/config/contracts";
+import { useNetwork } from "@/hooks/useNetwork";
 import { shortHex } from "@/lib/law";
 
 export function ConnectWallet() {
+  const net = useNetwork();
   const { address, isConnected, chain } = useAccount();
   const { connectAsync, isPending: connecting } = useConnect();
   const { disconnectAsync, isPending: disconnecting } = useDisconnect();
@@ -16,7 +16,7 @@ export function ConnectWallet() {
   const [copied, setCopied] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const onAppChain = chain?.id === APP_CHAIN.id;
+  const onAppChain = chain?.id === net.chain.id;
 
   useEffect(() => {
     if (!open) return;
@@ -59,7 +59,7 @@ export function ConnectWallet() {
   };
   const switchNetwork = async () => {
     setNote("");
-    try { await switchChainAsync({ chainId: APP_CHAIN.id }); }
+    try { await switchChainAsync({ chainId: net.chain.id }); }
     catch (error) {
       setNote(error instanceof Error ? error.message : "Could not switch networks. Try changing the network in your wallet.");
       setOpen(true);
@@ -93,7 +93,7 @@ export function ConnectWallet() {
         <div className="wallet-split">
           <button type="button" className="wallet-button is-wrong wallet-switch" disabled={switching} onClick={switchNetwork}>
             <span className="wallet-dot" aria-hidden="true" />
-            {switching ? "Switching…" : `Switch to ${APP_CHAIN.name}`}
+            {switching ? "Switching…" : `Switch to ${net.chain.name}`}
           </button>
           <button type="button" ref={trigger} className="wallet-menu-button is-wrong" aria-label="Wallet options" aria-expanded={open} aria-controls="wallet-pop" onClick={() => setOpen(value => !value)}>
             <Caret />
@@ -109,11 +109,11 @@ export function ConnectWallet() {
       {open && (note || (isConnected && address)) && (
         <div className="wallet-pop" id="wallet-pop">
           {isConnected && address && <>
-            <p className="small muted">{onAppChain ? `Connected on ${APP_CHAIN.name}` : `Connected on ${chain?.name || "an unknown network"}`}</p>
+            <p className="small muted">{onAppChain ? `Connected on ${net.chain.name}` : `Connected on ${chain?.name || "an unknown network"}`}</p>
             <p className="hex wallet-address" aria-label={address}>{address.slice(0, 6) + " " + (address.slice(6).match(/.{1,4}/g) ?? []).join(" ")}</p>
             <div className="wallet-actions">
               <button type="button" className="link-button" onClick={copyAddress}>{copied ? "Copied" : "Copy address"}</button>
-              <a href={`${EXPLORER_URL}/address/${address}`} target="_blank" rel="noopener noreferrer">View on explorer</a>
+              <a href={`${net.explorerUrl}/address/${address}`} target="_blank" rel="noopener noreferrer">View on explorer</a>
               <button type="button" className="link-button" disabled={disconnecting} onClick={disconnectWallet}>{disconnecting ? "Disconnecting…" : "Disconnect"}</button>
             </div>
           </>}

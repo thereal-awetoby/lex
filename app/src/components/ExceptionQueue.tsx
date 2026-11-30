@@ -2,7 +2,7 @@
 
 import { formatUnits } from "viem";
 import { useEffect, useState } from "react";
-import { CHAIN_ID } from "@/config/contracts";
+import { useNetwork } from "@/hooks/useNetwork";
 import { useException, useMandateWrite } from "@/hooks/useMandate";
 
 const ZERO = "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
@@ -31,6 +31,7 @@ export function ExceptionQueue({
 }
 
 function ExceptionRow({ id, canAct, canExecute, timeDelay }: { id: bigint; canAct: boolean; canExecute: boolean; timeDelay: bigint }) {
+  const net = useNetwork();
   const { data, refetch, error: readError, isLoading } = useException(id);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => { const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 10000); return () => clearInterval(timer); }, []);
@@ -48,7 +49,7 @@ function ExceptionRow({ id, canAct, canExecute, timeDelay }: { id: bigint; canAc
   const act = (functionName: "approveException" | "rejectException" | "executeException") => {
     writeContract(
       {
-        chainId: CHAIN_ID,
+        chainId: net.chainId,
         address: mandateAddress,
         abi: mandateAbi,
         functionName,

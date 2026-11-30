@@ -17,13 +17,8 @@ import {
   shortHex,
   tokenSymbol,
 } from "@/lib/law";
-import {
-  CHAIN_ID,
-  CONTRACTS,
-  DEPLOY_BLOCK,
-  EXPLORER_URL,
-  TOKENS,
-} from "@/config/contracts";
+import {pathOn} from "@/config/contracts";
+import {useNetwork} from "@/hooks/useNetwork";
 
 const ZERO32 =
   "0x0000000000000000000000000000000000000000000000000000000000000000";
@@ -33,6 +28,7 @@ const SPEND_DECISION = parseAbiItem(
 );
 
 export default function ReceiptPage() {
+  const net = useNetwork();
   const params = useParams();
   const raw = params.receiptId as string | undefined;
   const receiptId =
@@ -43,20 +39,20 @@ export default function ReceiptPage() {
       ? BigInt(raw)
       : undefined;
   const { data, isLoading, error } = useReceipt(receiptId);
-  const client = usePublicClient({ chainId: CHAIN_ID });
+  const client = usePublicClient({ chainId: net.chainId });
   const [txHash, setTxHash] = useState<`0x${string}`>();
 
   // The receipt struct has no tx hash; find the transaction from the indexed event
   useEffect(() => {
     let active = true;
     setTxHash(undefined);
-    if (!client || receiptId === undefined || !CONTRACTS.mandate) return;
+    if (!client || receiptId === undefined || !net.mandate) return;
     client
       .getLogs({
-        address: CONTRACTS.mandate,
+        address: net.mandate,
         event: SPEND_DECISION,
         args: { receiptId },
-        fromBlock: DEPLOY_BLOCK,
+        fromBlock: net.deployBlock,
       })
       .then((logs) => {
         if (active) setTxHash(logs[0]?.transactionHash ?? undefined);
@@ -65,7 +61,7 @@ export default function ReceiptPage() {
     return () => {
       active = false;
     };
-  }, [client, receiptId]);
+  }, [client, receiptId, net.mandate, net.deployBlock]);
 
   const [relayer, setRelayer] = useState<`0x${string}`>();
   useEffect(() => {
@@ -76,7 +72,7 @@ export default function ReceiptPage() {
         .getTransactionReceipt({ hash: txHash })
         .then((tx) => {
           const logs = tx.logs.filter(
-            (l) => l.address.toLowerCase() === CONTRACTS.mandate.toLowerCase(),
+            (l) => l.address.toLowerCase() === net.mandate.toLowerCase(),
           );
           const events = parseEventLogs({
             abi: MANDATE_ABI,
@@ -91,13 +87,14 @@ export default function ReceiptPage() {
     return () => {
       active = false;
     };
-  }, [client, txHash, receiptId]);
+  }, [client, txHash, receiptId, net.mandate]);
 
   const escrowRef = (data as any)?.txRef as `0x${string}` | undefined;
   const escrowId = escrowRef && escrowRef !== ZERO32 ? BigInt(escrowRef) : undefined;
-  const escrow = useReadContract({chainId:CHAIN_ID,address:CONTRACTS.mandate,abi:MANDATE_ABI,functionName:"getEscrow",args:escrowId !== undefined ? [escrowId] : undefined,query:{enabled:escrowId !== undefined,refetchInterval:15000}});
+  const escrow = useReadContract({chainId:net.chainId,address:net.mandate,abi:MANDATE_ABI,functionName:"getEscrow",args:escrowId !== undefined ? [escrowId] : undefined,query:{enabled:!!net.mandate && escrowId !== undefined,refetchInterval:15000}});
   const receiptMandateId = (data as any)?.mandateId as bigint | undefined;
   const { data: mandate } = useMandateRead(receiptMandateId);
+  if (!net.mandate) return <Message title={`${net.label} is not configured`} text="No Mandate contract is configured on this network." />;
   if (receiptId === undefined)
     return (
       <Message
@@ -125,7 +122,7 @@ export default function ReceiptPage() {
     );
   const kind = decisionKind(r.decision),
     why = reason(Number(r.reasonCode)),
-    symbol = tokenSymbol(r.token, TOKENS);
+    symbol = tokenSymbol(r.token, net.tokens);
   const isEscrow = r.txRef !== ZERO32;
   const currentPolicy = (mandate as any)?.[4] as string | undefined;
   return (
@@ -138,7 +135,7 @@ export default function ReceiptPage() {
             <p className="cite">
               {why.section ? (
                 <>
-                  <Link href={`/m/${r.mandateId}#s${why.section}`}>
+                  <Link href={pathOn(net, `/m/${r.mandateId}#s${why.section}`)}>
                     §{why.section}
                   </Link>
                   :{" "}
@@ -170,7 +167,7 @@ export default function ReceiptPage() {
               {formatUnits(r.amount, 6)} {symbol}
             </strong>{" "}
             to <span className="hex">{r.counterparty}</span> from{" "}
-            <Link href={`/m/${r.mandateId}`}>
+            <Link href={pathOn(net, `/m/${r.mandateId}`)}>
               mandate {r.mandateId.toString()}
             </Link>
             .
@@ -252,7 +249,7 @@ export default function ReceiptPage() {
             {txHash ? (
               <a
                 className="hex"
-                href={`${EXPLORER_URL}/tx/${txHash}`}
+                href={`${net.explorerUrl}/tx/${txHash}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >

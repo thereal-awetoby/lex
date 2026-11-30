@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { EXPLORER_URL } from "@/config/contracts";
+import { pathOn } from "@/config/contracts";
+import { useNetwork } from "@/hooks/useNetwork";
 import type { DecisionLog } from "@/hooks/useMandateLogs";
 import { citation, fmtAmount, shortHex } from "@/lib/law";
 import { DecisionMark } from "./DecisionMark";
@@ -17,6 +18,7 @@ export function ActivityFeed({
   symbol?: string;
   limit?: number;
 }) {
+  const net = useNetwork();
   if (error)
     return <p className="error-text">Couldn’t read decisions: {error}</p>;
   if (!decisions.length)
@@ -40,7 +42,7 @@ export function ActivityFeed({
       <ol>
         {(limit ? decisions.slice(0, limit) : decisions).map((d) => (
           <li key={d.receiptId.toString()} className="docket-row">
-            <Link className="docket-receipt" href={`/r/${d.receiptId}`}>
+            <Link className="docket-receipt" href={pathOn(net, `/r/${d.receiptId}`)}>
               #{d.receiptId.toString()}
             </Link>
             <DecisionMark decision={d.decision} />
@@ -61,7 +63,7 @@ export function ActivityFeed({
             </span>
             <a
               className="docket-tx hex is-short"
-              href={`${EXPLORER_URL}/tx/${d.txHash}`}
+              href={`${net.explorerUrl}/tx/${d.txHash}`}
               target="_blank"
               rel="noopener noreferrer"
             >

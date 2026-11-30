@@ -5,7 +5,8 @@ import { Seal } from "@/components/Seal";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { useMandateRead, useReceipt } from "@/hooks/useMandate";
 import { useMandateLogs } from "@/hooks/useMandateLogs";
-import { EXPLORER_URL, TOKENS } from "@/config/contracts";
+import { pathOn } from "@/config/contracts";
+import { useNetwork } from "@/hooks/useNetwork";
 import {
   VERDICT,
   citation,
@@ -14,22 +15,18 @@ import {
   shortHex,
   tokenSymbol,
 } from "@/lib/law";
-const configured = process.env.NEXT_PUBLIC_DEMO_MANDATE_ID || "";
-const demoId =
-  /^\d{1,78}$/.test(configured) &&
-  BigInt(configured) > 0n &&
-  BigInt(configured) < 2n ** 256n
-    ? BigInt(configured)
-    : undefined;
 export default function Home() {
+  const net = useNetwork();
+  const demoId = net.mandate ? net.demoMandateId : undefined;
   const { data } = useMandateRead(demoId);
   const logs = useMandateLogs(demoId);
   const latest = logs.decisions[0];
   const { data: receipt } = useReceipt(latest?.receiptId);
-  const symbol = tokenSymbol((data as any)?.[2], TOKENS);
+  const symbol = tokenSymbol((data as any)?.[2], net.tokens);
   const policyHash = receipt?.policyHash;
   return (
     <Shell current="home">
+      {!net.mandate && <p className="notice">{net.label} has no configured Mandate contract.</p>}
       <section className="hero">
         <div className="hero-copy">
           <h1 className="title">Give an AI agent a budget it can’t exceed.</h1>
@@ -40,13 +37,13 @@ export default function Home() {
           </p>
           <div className="actions">
             {demoId !== undefined && (
-              <Link className="btn" href={`/m/${demoId}`}>
+              <Link className="btn" href={pathOn(net, `/m/${demoId}`)}>
                 Open the demo mandate
               </Link>
             )}
             <Link
               className={`btn${demoId !== undefined ? " btn-quiet" : ""}`}
-              href="/console"
+              href={pathOn(net, "/console")}
             >
               Open the console
             </Link>
@@ -93,11 +90,11 @@ export default function Home() {
                         : "Unknown decision."}
                 </p>
                 <div className="slip-foot">
-                  <Link href={`/r/${latest.receiptId}`}>
+                  <Link href={pathOn(net, `/r/${latest.receiptId}`)}>
                     Receipt {latest.receiptId.toString()}
                   </Link>
                   <a
-                    href={`${EXPLORER_URL}/tx/${latest.txHash}`}
+                    href={`${net.explorerUrl}/tx/${latest.txHash}`}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -115,7 +112,7 @@ export default function Home() {
             <h2 className="h2">
               Recent decisions on mandate {demoId.toString()}
             </h2>
-            <Link href={`/m/${demoId}`}>Rules and decisions</Link>
+            <Link href={pathOn(net, `/m/${demoId}`)}>Rules and decisions</Link>
           </div>
           <ActivityFeed
             decisions={logs.decisions}

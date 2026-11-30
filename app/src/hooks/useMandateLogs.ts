@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { usePublicClient } from "wagmi";
 import { parseAbiItem } from "viem";
-import { CHAIN_ID, CONTRACTS, DEPLOY_BLOCK } from "@/config/contracts";
+import { useNetwork } from "./useNetwork";
 
 const SPEND_DECISION = parseAbiItem(
   "event SpendDecision(uint256 indexed mandateId, uint256 indexed receiptId, uint8 decision, uint16 reasonCode, uint256 amount, address counterparty, bytes32 category)"
@@ -24,7 +24,8 @@ export interface DecisionLog {
 }
 
 export function useMandateLogs(mandateId: bigint | undefined) {
-  const client = usePublicClient({ chainId: CHAIN_ID });
+  const net = useNetwork();
+  const client = usePublicClient({ chainId: net.chainId });
   const [decisions, setDecisions] = useState<DecisionLog[]>([]);
   const [exceptionIds, setExceptionIds] = useState<bigint[]>([]);
   const [loading, setLoading] = useState(false);
@@ -34,22 +35,22 @@ export function useMandateLogs(mandateId: bigint | undefined) {
   const load = useCallback(async () => {
     const seq = ++generation.current;
     setDecisions([]); setExceptionIds([]); setError(undefined);
-    if (!client || mandateId === undefined || !CONTRACTS.mandate) { setLoading(false); return; }
+    if (!client || mandateId === undefined || !net.mandate) { setLoading(false); return; }
     setLoading(true);
     setError(undefined);
     try {
       const [spendLogs, excLogs] = await Promise.all([
         client.getLogs({
-          address: CONTRACTS.mandate,
+          address: net.mandate,
           event: SPEND_DECISION,
           args: { mandateId },
-          fromBlock: DEPLOY_BLOCK,
+          fromBlock: net.deployBlock,
         }),
         client.getLogs({
-          address: CONTRACTS.mandate,
+          address: net.mandate,
           event: EXCEPTION_REQUESTED,
           args: { mandateId },
-          fromBlock: DEPLOY_BLOCK,
+          fromBlock: net.deployBlock,
         }),
       ]);
       if (seq !== generation.current) return;
@@ -73,7 +74,7 @@ export function useMandateLogs(mandateId: bigint | undefined) {
     } finally {
       if (seq === generation.current) setLoading(false);
     }
-  }, [client, mandateId]);
+  }, [client, mandateId, net.mandate, net.deployBlock]);
 
   useEffect(() => {
     void load();

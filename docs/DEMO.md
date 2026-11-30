@@ -54,7 +54,7 @@ cast send <TOKEN_ADDRESS> "mint(address,uint256)" <OWNER_ADDRESS> 1000000000 \
 
 Replace the placeholders before running; the mint creates 1,000 tUSD. Arguments containing `--private-key` can be visible to other local processes, so use a secure environment or a Foundry keystore for those commands. The deployment script reads `DEPLOYER_PRIVATE_KEY` from the environment. Verification may fail after a successful broadcast; inspect the transaction before retrying and verify separately if needed.
 
-From the repository root, set `AGENT_PRIVATE_KEY` securely, then use `HSK_RPC_URL=https://testnet.hsk.xyz`, `LEX_MANDATE_ADDRESS=<MANDATE>`, and `TOKEN_ADDRESS=<TOKEN_ADDRESS>` with `npx tsx scripts/exercise-mainnet.ts`. Its HSP cart is locally simulated, not a live merchant QA request. For the app, set `NEXT_PUBLIC_CHAIN_ID=133`, `NEXT_PUBLIC_MANDATE_ADDRESS`, `NEXT_PUBLIC_DEPLOY_BLOCK`, `NEXT_PUBLIC_TOKEN_ADDRESS`, and `NEXT_PUBLIC_TOKEN_SYMBOL=tUSD` at build time. RPC and explorer overrides are optional. The console checks decimals before creating a mandate, but a six-decimal response and configured label do not authenticate a token or prove safe transfers. Verify its address, implementation and behavior; fee-on-transfer, rebasing or callback tokens can violate accounting assumptions. Existing pages assume six decimals. The app currently supports chains 177 and 133, not Anvil.
+From the repository root, set `AGENT_PRIVATE_KEY` securely, then use `HSK_RPC_URL=https://testnet.hsk.xyz`, `LEX_MANDATE_ADDRESS=<MANDATE>`, and `TOKEN_ADDRESS=<TOKEN_ADDRESS>` with `npx tsx scripts/exercise-mainnet.ts`. Its HSP cart is locally simulated, not a live merchant QA request. For the app, set `NEXT_PUBLIC_TESTNET_MANDATE_ADDRESS`, `NEXT_PUBLIC_TESTNET_DEPLOY_BLOCK`, `NEXT_PUBLIC_TESTNET_TOKEN_ADDRESS`, and `NEXT_PUBLIC_TESTNET_TOKEN_SYMBOL=tUSD` at build time, then open `/testnet`. For MCP explicitly set `HSK_CHAIN_ID=133` as well as its testnet RPC and mandate address. RPC and explorer overrides are optional. The console checks decimals before creating a mandate, but a six-decimal response and configured label do not authenticate a token or prove safe transfers. Verify its address, implementation and behavior; fee-on-transfer, rebasing or callback tokens can violate accounting assumptions. Existing pages assume six decimals. The app currently supports chains 177 and 133, not Anvil.
 
 ## 2. Owner console
 
@@ -113,7 +113,7 @@ Things to ask the agent to do:
 - Pay an HSP cart with `pay_hsp_cart`. This needs `LEX_HSP_MERCHANT_SIGNERS` set to the merchant's signer address
 - Review the history with `list_receipts`
 
-For gasless signed payments, set a dedicated, funded `RELAYER_PRIVATE_KEY` in the app and `LEX_RELAYER_URL=https://<app>/api/relay` for MCP, then use `pay_via_relayer`. `GET /api/relay` reports configuration. The endpoint is unauthenticated: use an infrastructure rate limit and a small gas balance. The agent still needs gas for heartbeats when enabled.
+For gasless signed payments, set a dedicated, funded `RELAYER_PRIVATE_KEY` in the app and `LEX_RELAYER_URL=https://<app>/api/relay` for MCP (for testnet use `TESTNET_RELAYER_PRIVATE_KEY` and `https://<app>/testnet/api/relay`), then use `pay_via_relayer`. `GET /api/relay` reports configuration. The endpoint is unauthenticated: use an infrastructure rate limit and a small gas balance. The agent still needs gas for heartbeats when enabled.
 
 For a single payment from the command line, use the same `LEX_MANDATE_ADDRESS`, `LEX_AGENT_PRIVATE_KEY`, `HSK_CHAIN_ID` and `HSK_RPC_URL` as the MCP server:
 
@@ -126,7 +126,7 @@ Amounts are whole tokens with at most six decimal places; the command checks tha
 
 ## 4. Public pages
 
-No wallet is needed. Set `NEXT_PUBLIC_DEMO_MANDATE_ID` to link an existing mandate on the selected chain from the home page.
+No wallet is needed. Set `NEXT_PUBLIC_DEMO_MANDATE_ID` for mainnet or `NEXT_PUBLIC_TESTNET_DEMO_MANDATE_ID` for testnet to link an existing mandate from the corresponding home page.
 
 - `/r/:receiptId`: the decision and reason, every field, the transaction on the configured explorer (BlockScout by default), and the mandate it belongs to
 - `/m/:mandateId`: the rules as numbered sections, a payment checker that calls `canSpend`, and every decision the mandate has made
