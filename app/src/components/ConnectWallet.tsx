@@ -102,7 +102,7 @@ export function ConnectWallet() {
       ) : (
         <button type="button" ref={trigger} className="wallet-button is-on" aria-expanded={open} aria-controls="wallet-pop" onClick={() => setOpen(value => !value)} title={address}>
           <span className="wallet-dot" aria-hidden="true" />
-          <span className="hex">{shortHex(address)}</span>
+          <span className="hex is-short">{shortHex(address)}</span>
           <Caret />
         </button>
       )}

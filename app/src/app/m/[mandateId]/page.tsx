@@ -72,7 +72,7 @@ export default function MandatePublicPage() {
             <p className="lead">
               Holds {fmtAmount(balance)} {symbol}. Owned by{" "}
               <a
-                className="hex"
+                className="hex is-short"
                 href={`${EXPLORER_URL}/address/${owner}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -91,7 +91,7 @@ export default function MandatePublicPage() {
           <Seal hash={policyHash} size={184} />
           <figcaption>
             Decorative seal derived from the rules hash{" "}
-            <span className="hex">{shortHex(policyHash)}</span>. Separately
+            <span className="hex is-short">{shortHex(policyHash)}</span>. Separately
             managed limits and lists are not included in the hash.
           </figcaption>
         </figure>

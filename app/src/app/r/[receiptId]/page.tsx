@@ -187,7 +187,7 @@ export default function ReceiptPage() {
           <Seal hash={r.policyHash} size={196} animate />
           <figcaption>
             Decorative seal derived from receipt rules hash{" "}
-            <span className="hex">{shortHex(r.policyHash)}</span>.{" "}
+            <span className="hex is-short">{shortHex(r.policyHash)}</span>.{" "}
             {currentPolicy === undefined
               ? "Current rules hash unavailable."
               : currentPolicy.toLowerCase() === r.policyHash.toLowerCase()

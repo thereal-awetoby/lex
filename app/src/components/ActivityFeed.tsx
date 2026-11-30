@@ -47,7 +47,7 @@ export function ActivityFeed({
             <span className="num">
               {fmtAmount(d.amount)} {symbol}
             </span>
-            <span className="hex" title={d.counterparty}>
+            <span className="hex is-short" title={d.counterparty}>
               {shortHex(d.counterparty)}
             </span>
             <span className="docket-cite">
@@ -60,7 +60,7 @@ export function ActivityFeed({
                     : "Unknown decision"}
             </span>
             <a
-              className="docket-tx hex"
+              className="docket-tx hex is-short"
               href={`${EXPLORER_URL}/tx/${d.txHash}`}
               target="_blank"
               rel="noopener noreferrer"

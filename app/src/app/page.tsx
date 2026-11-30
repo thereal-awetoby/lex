@@ -79,7 +79,7 @@ export default function Home() {
                 </p>
                 <p className="slip-amount">
                   {fmtAmount(latest.amount)} {symbol} to{" "}
-                  <span className="hex" title={latest.counterparty}>
+                  <span className="hex is-short" title={latest.counterparty}>
                     {shortHex(latest.counterparty)}
                   </span>
                 </p>
