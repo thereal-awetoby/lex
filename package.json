@@ -13,8 +13,9 @@
     "build:mcp": "cd mcp && npx tsc",
     "dev:app": "cd app && npm run dev",
     "build:app": "cd app && npm run build",
-    "deploy": "npx tsx scripts/deploy.ts",
-    "exercise": "npx tsx scripts/exercise-mainnet.ts"
+    "deploy": "cd contracts && forge script script/Deploy.s.sol --rpc-url https://mainnet.hsk.xyz --broadcast --verify --verifier blockscout --verifier-url https://hsk.blockscout.com/api/",
+    "exercise": "npx tsx scripts/exercise-mainnet.ts",
+    "pay": "npx tsx scripts/agent-pay.ts"
   },
   "devDependencies": {
     "tsx": "^4.23.0"
