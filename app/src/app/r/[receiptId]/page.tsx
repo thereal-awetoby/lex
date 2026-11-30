@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { usePublicClient } from "wagmi";
+import { usePublicClient, useReadContract } from "wagmi";
 import { formatUnits, hexToString, parseAbiItem, parseEventLogs } from "viem";
 import { MANDATE_ABI } from "@lex/sdk";
 import { useMandateRead, useReceipt } from "@/hooks/useMandate";
@@ -93,6 +93,9 @@ export default function ReceiptPage() {
     };
   }, [client, txHash, receiptId]);
 
+  const escrowRef = (data as any)?.txRef as `0x${string}` | undefined;
+  const escrowId = escrowRef && escrowRef !== ZERO32 ? BigInt(escrowRef) : undefined;
+  const escrow = useReadContract({chainId:CHAIN_ID,address:CONTRACTS.mandate,abi:MANDATE_ABI,functionName:"getEscrow",args:escrowId !== undefined ? [escrowId] : undefined,query:{enabled:escrowId !== undefined,refetchInterval:15000}});
   const receiptMandateId = (data as any)?.mandateId as bigint | undefined;
   const { data: mandate } = useMandateRead(receiptMandateId);
   if (receiptId === undefined)
@@ -158,7 +161,7 @@ export default function ReceiptPage() {
             {kind === "refuse"
               ? "Requested"
               : isEscrow
-                ? "Locked in escrow"
+                ? "Escrow lock amount"
                 : kind === "exception" || kind === "allow"
                   ? "Paid"
                   : "Amount"}
@@ -172,6 +175,7 @@ export default function ReceiptPage() {
             </Link>
             .
           </p>
+          {isEscrow && <p className="small muted">Current escrow status: {escrow.isLoading ? "loading…" : escrow.error || !escrow.data || escrow.data.escrowId !== escrowId || escrow.data.mandateId !== r.mandateId ? "unavailable" : (["locked", "attested, awaiting release", "released", "refunded"] as const)[escrow.data.state] ?? "unknown"}. This receipt records the original lock decision.</p>}
           {kind === "refuse" && (
             <p className="small muted">
               No payment was made by this refused attempt. The linked section

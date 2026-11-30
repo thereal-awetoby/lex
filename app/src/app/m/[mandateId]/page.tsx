@@ -14,6 +14,7 @@ import { Message } from "@/components/Message";
 import { Seal } from "@/components/Seal";
 import { Shell } from "@/components/Shell";
 import { Statute } from "@/components/Statute";
+import { PendingChange } from "@/components/RuleChange";
 import { EXPLORER_URL, TOKENS } from "@/config/contracts";
 import { fmtAmount, reason, shortHex, tokenSymbol } from "@/lib/law";
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -95,6 +96,7 @@ export default function MandatePublicPage() {
           </figcaption>
         </figure>
       </header>
+      <PendingChange id={id} current={rules}/>
       <section className="section">
         <div className="section-head">
           <h2 className="h2">The rules</h2>
@@ -119,6 +121,7 @@ export default function MandatePublicPage() {
             envelopes: state?.envelopes,
           }}
         />
+        <p>Approvers: {stateError ? "unavailable" : !state ? "loading…" : state.approvers.length ? state.approvers.join(", ") : "none found in event history"}.</p>
         <p className="hint">
           List discovery depends on complete RPC event history from the
           configured deployment block.

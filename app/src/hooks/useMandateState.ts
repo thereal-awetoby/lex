@@ -12,12 +12,14 @@ const AGENT_ROTATED = parseAbiItem("event AgentRotated(uint256 indexed mandateId
 const ENVELOPE_SET = parseAbiItem("event EnvelopeSet(uint256 indexed mandateId, bytes32 indexed category, uint256 budget)");
 const ALLOWLIST_UPDATED = parseAbiItem("event AllowlistUpdated(uint256 indexed mandateId, address addr, bool allowed)");
 const DENYLIST_UPDATED = parseAbiItem("event DenylistUpdated(uint256 indexed mandateId, address addr, bool denied)");
+const APPROVER_ADDED = parseAbiItem("event ApproverAdded(uint256 indexed mandateId, address approver)");
+const APPROVER_REMOVED = parseAbiItem("event ApproverRemoved(uint256 indexed mandateId, address approver)");
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 type Address = `0x${string}`;
 export interface AgentState {address: Address; cap: bigint; spentInWindow: bigint; lastHeartbeat: bigint; stale: boolean}
 export interface EnvelopeState {category: Address; label: string; budget: bigint; spent: bigint; remaining: bigint}
-export interface MandateState {agents: AgentState[]; envelopes: EnvelopeState[]; guardian?: Address; heartbeatMaxSilence: bigint; timestamp: bigint; allowlist: {enabled: boolean; addresses: Address[]}; denylist: Address[]}
+export interface MandateState {approvers: Address[]; agents: AgentState[]; envelopes: EnvelopeState[]; guardian?: Address; heartbeatMaxSilence: bigint; timestamp: bigint; allowlist: {enabled: boolean; addresses: Address[]}; denylist: Address[]}
 type Ordered = {blockNumber: bigint | null; logIndex: number | null};
 const chainOrder = (a: Ordered, b: Ordered) => a.blockNumber === b.blockNumber ? (a.logIndex ?? 0) - (b.logIndex ?? 0) : (a.blockNumber ?? 0n) < (b.blockNumber ?? 0n) ? -1 : 1;
 export function categoryLabel(hex: Address): string {
@@ -38,10 +40,11 @@ export function useMandateState(mandateId: bigint | undefined, refreshKey?: unkn
     try {
       const block = await client.getBlock();
       const base = {address: CONTRACTS.mandate, args: {mandateId}, fromBlock: DEPLOY_BLOCK, toBlock: block.number} as const;
-      const [bound, revoked, rotated, envelopeLogs, allowLogs, denyLogs] = await Promise.all([
+      const [bound, revoked, rotated, envelopeLogs, allowLogs, denyLogs, addedApprovers, removedApprovers] = await Promise.all([
         client.getLogs({...base, event: AGENT_BOUND}), client.getLogs({...base, event: AGENT_REVOKED}),
         client.getLogs({...base, event: AGENT_ROTATED}), client.getLogs({...base, event: ENVELOPE_SET}),
         client.getLogs({...base, event: ALLOWLIST_UPDATED}), client.getLogs({...base, event: DENYLIST_UPDATED}),
+        client.getLogs({...base, event: APPROVER_ADDED}), client.getLogs({...base, event: APPROVER_REMOVED}),
       ]);
       const allowSet = new Set<Address>(), denySet = new Set<Address>();
       let allowlistEnabled = false;
@@ -60,6 +63,11 @@ export function useMandateState(mandateId: bigint | undefined, refreshKey?: unkn
         ...revoked.map(l => ({...l, apply: (set: Set<string>) => {if (l.args.agent) set.delete(l.args.agent.toLowerCase());}})),
         ...rotated.map(l => ({...l, apply: (set: Set<string>) => {if (l.args.oldAgent) set.delete(l.args.oldAgent.toLowerCase()); if (l.args.newAgent) set.add(l.args.newAgent.toLowerCase());}})),
       ].sort(chainOrder);
+      const approverChanges = [
+        ...addedApprovers.map(l => ({...l, added:true})), ...removedApprovers.map(l => ({...l, added:false})),
+      ].sort(chainOrder);
+      const approverSet = new Set<Address>();
+      for (const l of approverChanges) if (l.args.approver) { const a=l.args.approver.toLowerCase() as Address; if(l.added) approverSet.add(a); else approverSet.delete(a); }
       const agentSet = new Set<string>(); for (const change of changes) change.apply(agentSet);
       const categories = new Set<string>();
       for (const l of [...envelopeLogs].sort(chainOrder)) {
@@ -82,7 +90,7 @@ export function useMandateState(mandateId: bigint | undefined, refreshKey?: unkn
         const [budget, spent] = await read("getEnvelope", [mandateId, category]) as readonly [bigint, bigint];
         return {category, label: categoryLabel(category), budget, spent, remaining: spent >= budget ? 0n : budget - spent};
       }));
-      if (seq === generation.current) setState({agents, envelopes, guardian: guardian.toLowerCase() === ZERO ? undefined : guardian, heartbeatMaxSilence, timestamp: block.timestamp, allowlist: {enabled: allowlistEnabled, addresses: [...allowSet]}, denylist: [...denySet]});
+      if (seq === generation.current) setState({approvers:[...approverSet], agents, envelopes, guardian: guardian.toLowerCase() === ZERO ? undefined : guardian, heartbeatMaxSilence, timestamp: block.timestamp, allowlist: {enabled: allowlistEnabled, addresses: [...allowSet]}, denylist: [...denySet]});
     } catch (e: any) {
       if (seq === generation.current) setError(e?.shortMessage || e?.message || "Failed to load mandate state");
     } finally { if (seq === generation.current) setLoading(false); }

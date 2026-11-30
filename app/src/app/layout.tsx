@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+let metadataBase: URL | undefined;
+try { if (appUrl) { const url = new URL(appUrl); if (url.protocol === "https:" || url.protocol === "http:") metadataBase = url; } } catch { /* Leave relative metadata for local use. */ }
 export const metadata: Metadata = {
+  metadataBase,
+  openGraph: { images: [{ url: "/og.png", width: 1200, height: 630, alt: "Lex: spending mandates for AI agents" }] },
+  twitter: { card: "summary_large_image", images: [{url: "/og.png", alt: "Lex: spending mandates for AI agents"}] },
   title: "Lex: spending mandates for AI agents",
   description: "Spending rules for AI agents, enforced by a contract on HashKey Chain. Authorized payment decisions are recorded as receipts.",
 };
