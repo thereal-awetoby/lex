@@ -4,15 +4,15 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { Lex, encodeCategory, REASON_CODES, MANDATE_ABI, HSK_MAINNET, HSK_TESTNET, payHspCart, relaySpendIntent, type HspCartMandate } from "@lex/sdk";
-import { createWalletClient, http, parseEventLogs } from "viem";
+import { Lex, encodeCategory, REASON_CODES, MANDATE_ABI, payHspCart, relaySpendIntent, type HspCartMandate } from "@lex/sdk";
+import { createPublicClient, createWalletClient, http, parseEventLogs } from "viem";
+import { resolveNetwork, assertRpcChain } from "./network.js";
 import { privateKeyToAccount } from "viem/accounts";
 
 const MANDATE_ADDRESS = process.env.LEX_MANDATE_ADDRESS as `0x${string}`;
-const chainId = Number(process.env.HSK_CHAIN_ID || HSK_MAINNET.id);
-if (chainId !== HSK_MAINNET.id && chainId !== HSK_TESTNET.id) throw new Error("HSK_CHAIN_ID must be 177 or 133");
-const network = chainId === HSK_TESTNET.id ? HSK_TESTNET : HSK_MAINNET;
-const RPC_URL = process.env.HSK_RPC_URL || network.rpcUrl;
+const network = resolveNetwork(process.env.HSK_CHAIN_ID, process.env.HSK_RPC_URL);
+const chainId = network.id;
+const RPC_URL = network.rpcUrl;
 const AGENT_KEY = process.env.LEX_AGENT_PRIVATE_KEY as `0x${string}` | undefined;
 const AGENT_ADDRESS = AGENT_KEY ? privateKeyToAccount(AGENT_KEY).address : undefined;
 const RELAYER_URL = process.env.LEX_RELAYER_URL;
@@ -473,8 +473,10 @@ function replacer(_key: string, value: any) {
 }
 
 async function main() {
+  const actualChain = await createPublicClient({transport:http(RPC_URL)}).getChainId();
+  assertRpcChain(chainId, actualChain);
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
 
-main().catch(console.error);
+main().catch(error => { console.error(error instanceof Error ? error.message : "MCP startup failed"); process.exitCode = 1; });

@@ -17,6 +17,7 @@ import { PendingChange, RuleEditor } from "./RuleChange";
 import { EscrowList } from "./EscrowList";
 import { fundInOrder } from "@/lib/funding";
 import { canManagePause } from "@/lib/pause";
+import { tokenSymbol as symbolForToken } from "@/lib/law";
 import { RelayPayment } from "./RelayPayment";
 
 export function MandateView({initialId, initialTab = "overview"}: {initialId?: bigint; initialTab?: "overview" | "fund"}) {
@@ -88,7 +89,8 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
   const isOwner = !!address && address.toLowerCase() === owner?.toLowerCase();
   const isGuardian = !!address && typeof guardianAddr === "string" && guardianAddr.toLowerCase() === address.toLowerCase();
   const showPause = canManagePause({paused, isOwner, isApprover: Boolean(isApprover), isGuardian});
-  const tokenSymbol = token?.toLowerCase() === TOKENS.USDC_E.toLowerCase() ? "USDC.e" : token?.toLowerCase() === TOKENS.USDT.toLowerCase() ? "USDT" : token;
+  const displaySymbol = symbolForToken(token, TOKENS);
+  const tokenSymbol = displaySymbol === "tokens" ? token : displaySymbol;
 
   const handleFund = async () => {
     if (!client || mandateId === undefined || fundBusy) return;

@@ -161,7 +161,7 @@ LEX_MANDATE_ADDRESS=0x... LEX_AGENT_PRIVATE_KEY=0x... npx tsx mcp/src/server.ts
 |----------|---------|
 | `LEX_MANDATE_ADDRESS` | Mandate contract address |
 | `LEX_AGENT_PRIVATE_KEY` | Agent key for signing or on-chain writes; omit for read-only use |
-| `HSK_CHAIN_ID`, `HSK_RPC_URL` | Select mainnet (177, default) or testnet (133), and optionally override its RPC |
+| `HSK_CHAIN_ID`, `HSK_RPC_URL` | Select mainnet (177, default), testnet (133), or an explicit local chain with its RPC; startup rejects a chain mismatch |
 | `LEX_RELAYER_URL` | App relayer endpoint for `pay_via_relayer` |
 | `LEX_HSP_MERCHANT_SIGNERS` | Comma-separated trusted merchant signer addresses for `pay_hsp_cart` |
 | `LEX_HSP_ALLOW_UNVERIFIED` | `true` permits unverified merchant carts for testing only |
@@ -177,7 +177,7 @@ The app uses the local SDK, which must be built first. For example, on a host su
 | Install | `cd .. && npm ci` |
 | Build | `cd ../sdk && npm run build && cd ../app && npm run build` |
 
-Set `NEXT_PUBLIC_MANDATE_ADDRESS`, `NEXT_PUBLIC_CHAIN_ID` and `NEXT_PUBLIC_DEPLOY_BLOCK` for the same deployment. The deploy script prints an initial log-scan starting block; check the mined receipt and chain before publishing. `NEXT_PUBLIC_DEMO_MANDATE_ID` optionally links an existing mandate from the home page. Set `NEXT_PUBLIC_HSK_RPC_URL` and `NEXT_PUBLIC_EXPLORER_URL` only when overriding the selected network's defaults.
+Set `NEXT_PUBLIC_MANDATE_ADDRESS`, `NEXT_PUBLIC_CHAIN_ID` and `NEXT_PUBLIC_DEPLOY_BLOCK` for the same deployment. An optional `NEXT_PUBLIC_TOKEN_ADDRESS` and `NEXT_PUBLIC_TOKEN_SYMBOL` add a configured token on that chain; the console checks that it reports six decimals before creation, but does not verify its identity or token behavior. The deploy script prints an initial log-scan starting block; check the mined receipt and chain before publishing. `NEXT_PUBLIC_DEMO_MANDATE_ID` optionally links an existing mandate from the home page. Set `NEXT_PUBLIC_HSK_RPC_URL` and `NEXT_PUBLIC_EXPLORER_URL` only when overriding the selected network's defaults.
 
 `RELAYER_PRIVATE_KEY` is optional and **server-side only**; unset disables the relayer. Use a dedicated key with a small gas balance. `RELAY_MANDATE_IDS` optionally restricts served mandates. The endpoint has no built-in authentication or rate limit; protect it at the infrastructure layer. Never use a `NEXT_PUBLIC_` variable for a private key.
 

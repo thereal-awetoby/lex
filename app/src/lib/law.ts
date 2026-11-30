@@ -40,7 +40,7 @@ export const shortHex = (h: string) =>
   h.length > 14 ? `${h.slice(0, 6)}…${h.slice(-4)}` : h;
 export const tokenSymbol = (
   token: string | undefined,
-  tokens: { USDC_E: string; USDT: string },
+  tokens: { USDC_E: string; USDT: string; EXTRA?: {address: string; symbol: string} },
 ) =>
   !token
     ? ""
@@ -48,7 +48,9 @@ export const tokenSymbol = (
       ? "USDC.e"
       : token.toLowerCase() === tokens.USDT.toLowerCase()
         ? "USDT"
-        : "tokens";
+        : tokens.EXTRA && token.toLowerCase() === tokens.EXTRA.address.toLowerCase()
+          ? tokens.EXTRA.symbol
+          : "tokens";
 const span = (s: bigint) =>
   s % 86400n === 0n && s >= 86400n
     ? `${s / 86400n} day(s)`
