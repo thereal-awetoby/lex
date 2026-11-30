@@ -48,8 +48,9 @@ NEXT_PUBLIC_MANDATE_ADDRESS=0x... NEXT_PUBLIC_DEPLOY_BLOCK=<block> npm run dev
 2. **Create:** set the caps, ceiling, cooldown and minimum tier, and choose hard law or governed. For governed mandates, set the approvers and either the number of approvals or a time delay. Add the agent address, allowlist and denylist. The console shows the transaction link.
 3. **Manage:** load the mandate id, then **Fund**. Funding takes two transactions, approve and fund.
 4. **Agents:** bind or revoke agents, edit allow/deny lists, and set counterparty tiers. **Limits:** set sub-cap, envelope, heartbeat, and guardian. **Withdraw:** return unspent funds.
-5. **Activity:** every decision, with links to the receipts. **Exceptions:** refresh requests and approve or reject as owner/approver, or execute a delayed approved request as owner, approver or bound agent. RPC log availability and the configured deployment block determine discovery.
-6. **Relay:** connect a bound agent wallet, enter recipient, six-decimal amount and category, then sign. A configured relayer submits allowed preflight results; the UI checks the transaction event and on-chain receipt. A preflight refusal is not an on-chain refusal receipt.
+5. **Overview activity:** decisions with links to receipts. **Exceptions:** refresh requests and approve or reject as owner/approver, or execute a delayed approved request as owner, approver or bound agent. RPC log availability and the configured deployment block determine discovery.
+6. **Pause:** the owner, an approver, or the guardian can pause. Only the owner can unpause.
+7. **Relay:** connect a bound agent wallet, enter recipient, six-decimal amount and category, then sign. A configured relayer submits allowed preflight results; the UI checks the transaction event and on-chain receipt. A preflight refusal is not an on-chain refusal receipt.
 
 ## 3. An agent over MCP
 
@@ -115,3 +116,7 @@ Use a verified mainnet deployment, funded owner and agent, running app, and conf
 6. **2:50–3:00 — Close.** Explain that HSP cart support is demonstrated with a simulated signed cart; live merchant QA is pending IP allowlisting. Withdraw remaining funds separately.
 
 A relayer preflight does not guarantee an allowed result at mining. If the state changes, show the actual receipt rather than treating transaction submission as payment.
+
+### Optional escrow segment (about 25 seconds)
+
+Before verification and withdrawal, use the MCP client to call `pay_escrow` for 0.1 USDC.e, then `attest_escrow` and `release_escrow`; show the escrow-lock receipt and release transaction. Ensure the mandate's remaining balance and rules allow the lock. This extends the recording to about 3.5 minutes.
