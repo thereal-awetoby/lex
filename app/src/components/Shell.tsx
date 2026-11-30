@@ -17,7 +17,7 @@ export function Shell({
 }) {
   return (
     <div className="shell">
-      <header className="site-header container">
+      <header className={`site-header container${actions ? "" : " no-actions"}`}>
         <Link href="/" className="wordmark">
           <span className="wordmark-name">Lex</span>
           <span className="wordmark-sub">Spending mandates for AI agents</span>
@@ -53,8 +53,8 @@ export function Shell({
           >
             Source
           </a>
-          {actions}
         </nav>
+        {actions && <div className="site-actions">{actions}</div>}
       </header>
       <main className="page container">{children}</main>
       <footer className="site-footer">
