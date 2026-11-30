@@ -64,7 +64,7 @@ Payment states: `payment-required`, `payment-submitted`, `payment-verified`, `pa
 
 1. Seller agent: `buildCartMandate` → `createOrder` → sends the cart to the buyer
 2. Buyer agent: `payHspCart` through its Lex mandate → receipt with `hspOrderId`
-3. Seller agent: `getPaymentStatus` or webhook → `payment-successful`, with a tx hash matching the Lex receipt's transaction
+3. Seller agent: check `getPaymentStatus` or a webhook and compare the transaction with the Lex receipt. Whether HSP recognizes a direct mandate transfer as payment remains unverified.
 
 ## Settlement rails
 
@@ -84,3 +84,10 @@ HSP_NETWORK=hashkey-testnet
 Testnet (chain 133) tokens: USDC `0x8FE3cB719Ee4410E236Cd6b72ab1fCDC06eF53c6`, USDT `0x372325443233fEbaC1F6998aC750276468c83CC6`.
 
 Merchant credentials come from the HashKey merchant platform.
+
+
+## Integration status
+
+- **Paying a cart:** the local proof run signs a cart with a test merchant key, pays it through a mandate and checks the receipt's HSP order ID. It does not contact the HSP API.
+- **Merchant API:** order creation, status and webhook helpers are implemented, but have not been verified against the live service. The supplied integration notes say QA requires IP allowlisting and Lex allowlisting is pending; that status has not been independently verified.
+- **Open question:** whether HSP marks an order paid after a direct on-chain mandate payment instead of its checkout flow. Test this with HSP before relying on it.

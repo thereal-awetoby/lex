@@ -61,6 +61,13 @@ contract MandateAgentCapTest is Test {
         assertEq(cap, 150e6); assertEq(spent, 100e6);
     }
 
+    function test_agentCap_exactCapAllowed() public {
+        uint256 id = _create(_rules());
+        vm.prank(owner); mandate.setAgentCap(id, agent, 100e6);
+        assertEq(uint8(_pay(id, agent, 100e6).decision), uint8(IMandate.Decision.ALLOW));
+        assertEq(_pay(id, agent, 1).reasonCode, 15);
+    }
+
     function test_agentCap_resetsAfterWindow() public {
         uint256 id = _create(_rules());
         vm.prank(owner); mandate.setAgentCap(id, agent, 100e6);
