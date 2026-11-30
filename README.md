@@ -107,7 +107,7 @@ MCP tools: `get_mandate`, `can_pay`, `can_agent_spend`, `heartbeat`, `pay`, `pay
 | USDC.e / USDC | `0x054ed45810DbBAb8B27668922D110669c9D88D0a` | `0x8FE3cB719Ee4410E236Cd6b72ab1fCDC06eF53c6` |
 | USDT | `0xf1b50ed67a9e2cc94ad3c477779e2d4cbfff9029` | `0x372325443233fEbaC1F6998aC750276468c83CC6` |
 
-[docs/MAINNET_PROOFS.md](docs/MAINNET_PROOFS.md) describes how to generate proofs; its deployment and transaction tables have not been filled in.
+[docs/MAINNET_PROOFS.md](docs/MAINNET_PROOFS.md) describes how to generate proofs; its deployment and transaction tables have not been filled in. The [submission draft](docs/SUBMISSION.md) and [three-minute recording plan](docs/DEMO.md#5-three-minute-recording-plan-not-yet-recorded) identify the remaining live evidence.
 
 ## Run it
 
@@ -131,7 +131,7 @@ cd ../mcp && npm install
 LEX_MANDATE_ADDRESS=0x... LEX_AGENT_PRIVATE_KEY=0x... npx tsx src/server.ts
 ```
 
-Environment variables are listed in `.env.example`. The app defaults to chain 177. Set `NEXT_PUBLIC_CHAIN_ID=133` for testnet and configure the corresponding deployment address and deployment block. Empty RPC/explorer overrides use the selected network's defaults. CI builds and tests the contracts and SDK, builds the app, and runs the proof exercise on local Anvil.
+Environment variables are listed in `.env.example`. The app defaults to chain 177. Set `NEXT_PUBLIC_CHAIN_ID=133` for testnet and configure the corresponding deployment address and deployment block. Empty RPC/explorer overrides use the selected network's defaults. CI builds and tests the contracts and SDK, tests app funding sequencing, type-checks MCP, builds the app, and runs the proof exercise on local Anvil.
 
 ## Host the app
 

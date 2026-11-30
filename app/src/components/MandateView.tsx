@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { useAccount, useReadContract } from "wagmi";
+import { useEffect, useState } from "react";
+import { useAccount, useReadContract, usePublicClient, useWriteContract } from "wagmi";
 import { useMandateRead, useMandateWrite } from "@/hooks/useMandate";
 import { REASON_CODES, ERC20_ABI, MANDATE_ABI, encodeCategory } from "@lex/sdk";
 import { CHAIN_ID, CONTRACTS, EXPLORER_URL, TOKENS } from "@/config/contracts";
 import { formatUnits, parseUnits, isAddress } from "viem";
 import { LimitsSummary } from "./LimitsSummary";
+import { ExceptionQueue } from "./ExceptionQueue";
+import { useMandateLogs } from "@/hooks/useMandateLogs";
+import { fundInOrder } from "@/lib/funding";
+import { RelayPayment } from "./RelayPayment";
 
 const DECISION_LABELS = ["ALLOW", "REFUSE", "EXCEPTION"];
 
@@ -14,8 +18,17 @@ export function MandateView() {
   const [mandateIdInput, setMandateIdInput] = useState("");
   const [mandateId, setMandateId] = useState<bigint>();
   const { address } = useAccount();
+  const client = usePublicClient({chainId: CHAIN_ID});
+  const { writeContractAsync } = useWriteContract();
+  const logs = useMandateLogs(mandateId);
+  const [fundStatus, setFundStatus] = useState("");
+  const [fundError, setFundError] = useState("");
+  const [fundBusy, setFundBusy] = useState(false);
+  const [fundHash, setFundHash] = useState<`0x${string}`>();
+  const {data: isApprover} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "approvers", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
+  const {data: isAgent} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "isAgentBound", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
   const { data, isLoading, refetch } = useMandateRead(mandateId);
-  const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash } =
+  const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash, error: writeError } =
     useMandateWrite();
 
   const {data: guardianAddr} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "guardian", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
@@ -26,16 +39,18 @@ export function MandateView() {
   const [envBudget, setEnvBudget] = useState("");
   const [hbSeconds, setHbSeconds] = useState("");
   const [guardianInput, setGuardianInput] = useState("");
+  const [listAddress, setListAddress] = useState("");
   const [fundAmount, setFundAmount] = useState("");
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [agentAddr, setAgentAddr] = useState("");
   const [revokeAddr, setRevokeAddr] = useState("");
   const [tierAddr, setTierAddr] = useState("");
   const [tierValue, setTierValue] = useState("");
-  const [tab, setTab] = useState<"overview" | "agents" | "limits" | "fund" | "withdraw" | "exceptions">("overview");
+  const [tab, setTab] = useState<"overview" | "agents" | "limits" | "fund" | "withdraw" | "exceptions" | "relay">("overview");
 
+  useEffect(() => { if (isSuccess) void refetch(); }, [isSuccess, hash, refetch]);
   const handleLoad = () => {
-    if (mandateIdInput) setMandateId(BigInt(mandateIdInput));
+    if (/^[1-9]\d*$/.test(mandateIdInput)) setMandateId(BigInt(mandateIdInput));
   };
 
   if (!mandateId || !data) {
@@ -60,29 +75,24 @@ export function MandateView() {
 
   const [owner, paused, token, balance, policyHash, rules] = data as any;
   const isOwner = address?.toLowerCase() === owner?.toLowerCase();
-  const tokenSymbol = token?.toLowerCase() === TOKENS.USDC_E.toLowerCase() ? "USDC.e" : "USDT";
+  const tokenSymbol = token?.toLowerCase() === TOKENS.USDC_E.toLowerCase() ? "USDC.e" : token?.toLowerCase() === TOKENS.USDT.toLowerCase() ? "USDT" : token;
 
-  const handleFund = () => {
-    if (!fundAmount || !mandateId) return;
-    const amount = BigInt(Math.floor(Number(fundAmount) * 1e6));
-
-    // Approve first
-    writeContract({ chainId: CHAIN_ID,
-      address: token,
-      abi: ERC20_ABI,
-      functionName: "approve",
-      args: [mandateAddress, amount],
-    });
-
-    // Then fund (user will need to confirm second tx after first)
-    setTimeout(() => {
-      writeContract({ chainId: CHAIN_ID,
-        address: mandateAddress,
-        abi: mandateAbi,
-        functionName: "fund",
-        args: [mandateId, amount],
+  const handleFund = async () => {
+    if (!client || mandateId === undefined || fundBusy) return;
+    setFundBusy(true); setFundError(""); setFundHash(undefined);
+    try {
+      const tx = await fundInOrder({
+        amount: fundAmount,
+        approve: amount => writeContractAsync({chainId: CHAIN_ID, address: token, abi: ERC20_ABI, functionName: "approve", args: [mandateAddress, amount]}),
+        fund: amount => writeContractAsync({chainId: CHAIN_ID, address: mandateAddress, abi: mandateAbi, functionName: "fund", args: [mandateId, amount]}),
+        wait: hash => client.waitForTransactionReceipt({hash}),
+        onStage: setFundStatus,
+        onSubmitted: (_stage, txHash) => setFundHash(txHash),
       });
-    }, 1000);
+      setFundHash(tx); setFundStatus("Funding confirmed."); void refetch();
+    } catch (e: any) {
+      setFundStatus(""); setFundError(`${e?.shortMessage || e?.message || "Funding failed"}. If a transaction was submitted, check it before retrying.`);
+    } finally { setFundBusy(false); }
   };
 
   const handleBindAgent = () => {
@@ -128,8 +138,8 @@ export function MandateView() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b">
-        {(["overview", "agents", "limits", "fund", "withdraw", "exceptions"] as const).map((t) => (
+      <div className="flex flex-wrap gap-1 border-b">
+        {(["overview", "agents", "limits", "fund", "withdraw", "exceptions", "relay"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -267,6 +277,14 @@ export function MandateView() {
             </div>
           </div>
           <div className="space-y-2">
+            <p className="text-sm text-gray-500">Manage allowlist and denylist for a counterparty</p>
+            <input value={listAddress} onChange={e => setListAddress(e.target.value)} placeholder="Counterparty address (0x...)" className="w-full px-3 py-2 border rounded font-mono text-sm" />
+            <div className="flex flex-wrap gap-2">
+              {([['setAllowlisted', true, 'Allow'], ['setAllowlisted', false, 'Remove allow'], ['setDenylisted', true, 'Deny'], ['setDenylisted', false, 'Remove deny']] as const).map(([fn, value, label]) => <button key={label} type="button" disabled={isPending || isConfirming || !isAddress(listAddress)} className="px-3 py-1 border rounded disabled:opacity-50" onClick={() => { if (!isAddress(listAddress)) return; writeContract({chainId: CHAIN_ID, address: mandateAddress, abi: mandateAbi, functionName: fn, args: [mandateId, listAddress, value]}); }}>{label}</button>)}
+            </div>
+            <p className="text-xs text-gray-500">Adding the first allowlisted address enables allowlisting. Removing all entries does not disable it.</p>
+          </div>
+          <div className="space-y-2">
             <p className="text-sm text-gray-500">Revoke agent</p>
             <div className="flex gap-2">
               <input
@@ -328,15 +346,18 @@ export function MandateView() {
             />
             <button
               onClick={handleFund}
-              disabled={isPending || isConfirming}
+              disabled={isPending || isConfirming || fundBusy || !client}
               className="px-4 py-2 bg-black text-white rounded text-sm disabled:opacity-50"
             >
-              {isPending ? "Confirm..." : "Fund"}
+              {fundBusy ? "Funding..." : "Fund"}
             </button>
           </div>
           <p className="text-xs text-gray-500">
-            Two transactions: approve + fund. Confirm both in your wallet.
+            Two transactions: approve + fund. Funding is submitted only after approval confirms.
           </p>
+          {fundStatus && <p className="text-sm">{fundStatus}</p>}
+          {fundError && <p className="text-sm text-red-700">{fundError}</p>}
+          {fundHash && <a className="text-sm underline" href={`${EXPLORER_URL}/tx/${fundHash}`} target="_blank" rel="noopener noreferrer">View latest approval or funding transaction</a>}
         </div>
       )}
 
@@ -373,15 +394,20 @@ export function MandateView() {
         </div>
       )}
 
+      {tab === "relay" && <RelayPayment mandateId={mandateId} />}
+
       {tab === "exceptions" && (
         <div className="text-sm text-gray-500">
-          Exception queue — approve or reject pending exceptions here.
-          {Number(rules.exceptionMode) === 0 && (
-            <p className="mt-2">This mandate uses hard law. No exceptions are possible.</p>
-          )}
+          {Number(rules.exceptionMode) === 0 ? <p>This mandate uses hard law. No exceptions are possible.</p> : <>
+            <button type="button" className="underline mb-2" onClick={() => void logs.reload()}>Refresh exception requests</button>
+            {logs.loading && <p>Loading exception requests...</p>}
+            {logs.error && <p className="text-red-700">{logs.error}</p>}
+            {!logs.loading && !logs.error && <ExceptionQueue exceptionIds={logs.exceptionIds} canAct={Boolean(isOwner || isApprover)} canExecute={Boolean(isOwner || isApprover || isAgent)} timeDelay={rules.exceptionTimeDelay} />}
+          </>}
         </div>
       )}
 
+      {writeError && <p className="text-sm text-red-700">{(writeError as any).shortMessage || writeError.message}</p>}
       {isSuccess && hash && (
         <p className="text-sm text-green-600">
           Done.{" "}

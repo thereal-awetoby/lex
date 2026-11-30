@@ -60,7 +60,9 @@ export function useException(exceptionId: bigint | undefined) {
 
 export function useMandateWrite() {
   const { writeContract, data: hash, isPending, error } = useWriteContract();
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash, chainId: CHAIN_ID });
+  const { isLoading: isConfirming, isSuccess: receiptAvailable, data: receipt, error: receiptError } = useWaitForTransactionReceipt({ hash, chainId: CHAIN_ID });
+  const isSuccess = receiptAvailable && receipt?.status === "success";
+  const transactionError = receiptAvailable && receipt?.status === "reverted" ? new Error("Transaction reverted") : undefined;
 
   return {
     writeContract,
@@ -68,7 +70,7 @@ export function useMandateWrite() {
     isPending,
     isConfirming,
     isSuccess,
-    error,
+    error: error || receiptError || transactionError,
     mandateAddress: CONTRACTS.mandate,
     mandateAbi: MANDATE_ABI,
   };
