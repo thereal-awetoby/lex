@@ -15,10 +15,12 @@ import { Seal } from "@/components/Seal";
 import { Shell } from "@/components/Shell";
 import { Statute } from "@/components/Statute";
 import { PendingChange } from "@/components/RuleChange";
-import { EXPLORER_URL, TOKENS } from "@/config/contracts";
+import { pathOn } from "@/config/contracts";
+import { useNetwork } from "@/hooks/useNetwork";
 import { fmtAmount, reason, shortHex, tokenSymbol } from "@/lib/law";
 const ZERO = "0x0000000000000000000000000000000000000000";
 export default function MandatePublicPage() {
+  const net = useNetwork();
   const raw = useParams().mandateId as string | undefined;
   const id =
     raw &&
@@ -34,6 +36,7 @@ export default function MandatePublicPage() {
     error: stateError,
     loading: stateLoading,
   } = useMandateState(id);
+  if (!net.mandate) return <Message title={`${net.label} is not configured`} text="No Mandate contract is configured on this network." />;
   if (id === undefined)
     return (
       <Message
@@ -59,7 +62,7 @@ export default function MandatePublicPage() {
       />
     );
   const [owner, paused, token, balance, policyHash, rules] = data as any;
-  const symbol = tokenSymbol(token, TOKENS);
+  const symbol = tokenSymbol(token, net.tokens);
   return (
     <Shell>
       <header className="doc-head">
@@ -73,7 +76,7 @@ export default function MandatePublicPage() {
               Holds {fmtAmount(balance)} {symbol}. Owned by{" "}
               <a
                 className="hex is-short"
-                href={`${EXPLORER_URL}/address/${owner}`}
+                href={`${net.explorerUrl}/address/${owner}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={owner}
@@ -83,7 +86,7 @@ export default function MandatePublicPage() {
               .
             </p>
             <p>
-              <Link href={`/console?m=${id}`}>Manage in the console</Link>
+              <Link href={pathOn(net, `/console?m=${id}`)}>Manage in the console</Link>
             </p>
           </div>
         </div>

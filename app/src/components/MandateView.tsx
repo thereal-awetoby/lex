@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useAccount, useReadContract, usePublicClient, useWriteContract } from "wagmi";
 import { useMandateRead, useMandateWrite } from "@/hooks/useMandate";
 import { REASON_CODES, ERC20_ABI, MANDATE_ABI, encodeCategory } from "@lex/sdk";
-import { CHAIN_ID, CONTRACTS, EXPLORER_URL, TOKENS } from "@/config/contracts";
+import { pathOn } from "@/config/contracts";
+import { useNetwork } from "@/hooks/useNetwork";
+import { useActiveNetwork } from "@/hooks/useActiveNetwork";
 import { formatUnits, parseUnits, isAddress } from "viem";
 import { LimitsSummary } from "./LimitsSummary";
 import { ExceptionQueue } from "./ExceptionQueue";
@@ -21,25 +23,27 @@ import { tokenSymbol as symbolForToken } from "@/lib/law";
 import { RelayPayment } from "./RelayPayment";
 
 export function MandateView({initialId, initialTab = "overview"}: {initialId?: bigint; initialTab?: "overview" | "fund"}) {
+  const net = useNetwork();
+  const isActive = useActiveNetwork();
   const [mandateIdInput, setMandateIdInput] = useState(initialId?.toString() ?? "");
   const [mandateId, setMandateId] = useState<bigint | undefined>(initialId);
   const { address } = useAccount();
-  const client = usePublicClient({chainId: CHAIN_ID});
+  const client = usePublicClient({chainId: net.chainId});
   const { writeContractAsync } = useWriteContract();
   const logs = useMandateLogs(mandateId);
   const [fundStatus, setFundStatus] = useState("");
   const [fundError, setFundError] = useState("");
   const [fundBusy, setFundBusy] = useState(false);
   const [fundHash, setFundHash] = useState<`0x${string}`>();
-  const {data: isApprover} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "approvers", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
-  const {data: isAgent} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "isAgentBound", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
+  const {data: isApprover} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "approvers", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
+  const {data: isAgent} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "isAgentBound", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
   const { data, isLoading, refetch } = useMandateRead(mandateId);
   const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash, error: writeError } =
     useMandateWrite();
 
   const {state: lawState, error: lawError} = useMandateState(mandateId, isSuccess ? hash : undefined);
-  const {data: guardianAddr} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "guardian", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
-  const {data: heartbeatSilence} = useReadContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, chainId: CHAIN_ID, functionName: "heartbeatMaxSilence", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
+  const {data: guardianAddr} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "guardian", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
+  const {data: heartbeatSilence} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "heartbeatMaxSilence", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
   const [capAgent, setCapAgent] = useState("");
   const [capValue, setCapValue] = useState("");
   const [envCategory, setEnvCategory] = useState("compute");
@@ -89,7 +93,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
   const isOwner = !!address && address.toLowerCase() === owner?.toLowerCase();
   const isGuardian = !!address && typeof guardianAddr === "string" && guardianAddr.toLowerCase() === address.toLowerCase();
   const showPause = canManagePause({paused, isOwner, isApprover: Boolean(isApprover), isGuardian});
-  const displaySymbol = symbolForToken(token, TOKENS);
+  const displaySymbol = symbolForToken(token, net.tokens);
   const tokenSymbol = displaySymbol === "tokens" ? token : displaySymbol;
 
   const handleFund = async () => {
@@ -98,8 +102,11 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
     try {
       const tx = await fundInOrder({
         amount: fundAmount,
-        approve: amount => writeContractAsync({chainId: CHAIN_ID, address: token, abi: ERC20_ABI, functionName: "approve", args: [mandateAddress, amount]}),
-        fund: amount => writeContractAsync({chainId: CHAIN_ID, address: mandateAddress, abi: mandateAbi, functionName: "fund", args: [mandateId, amount]}),
+        approve: amount => writeContractAsync({chainId: net.chainId, address: token, abi: ERC20_ABI, functionName: "approve", args: [mandateAddress, amount]}),
+        fund: amount => {
+          if (!isActive()) throw new Error("Page changed after approval; funding was not submitted. Check the approval transaction before retrying");
+          return writeContractAsync({chainId: net.chainId, address: mandateAddress, abi: mandateAbi, functionName: "fund", args: [mandateId, amount]});
+        },
         wait: hash => client.waitForTransactionReceipt({hash}),
         onStage: setFundStatus,
         onSubmitted: (_stage, txHash) => setFundHash(txHash),
@@ -112,7 +119,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
 
   const handleBindAgent = () => {
     if (!agentAddr || !mandateId) return;
-    writeContract({ chainId: CHAIN_ID,
+    writeContract({ chainId: net.chainId,
       address: mandateAddress,
       abi: mandateAbi,
       functionName: "bindAgent",
@@ -122,7 +129,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
 
   const handlePause = () => {
     if (!mandateId) return;
-    writeContract({ chainId: CHAIN_ID,
+    writeContract({ chainId: net.chainId,
       address: mandateAddress,
       abi: mandateAbi,
       functionName: paused ? "unpause" : "pause",
@@ -147,7 +154,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
               {paused ? "Unpause" : "Pause"}
             </button>
           )}
-          <Link href={`/m/${mandateId}`} className="px-3 py-1 border rounded text-sm">Public page</Link>
+          <Link href={pathOn(net, `/m/${mandateId}`)} className="px-3 py-1 border rounded text-sm">Public page</Link>
           <button onClick={() => { void refetch(); void logs.reload(); }} className="px-3 py-1 border rounded text-sm">
             Refresh
           </button>
@@ -288,7 +295,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
               <button
                 onClick={() => {
                   if (!tierAddr || tierValue === "" || !mandateId) return;
-                  writeContract({ chainId: CHAIN_ID,
+                  writeContract({ chainId: net.chainId,
                     address: mandateAddress,
                     abi: mandateAbi,
                     functionName: "setCounterpartyTier",
@@ -306,11 +313,11 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
             <p className="text-sm text-gray-500">Manage allowlist and denylist for a counterparty</p>
             <input value={listAddress} onChange={e => setListAddress(e.target.value)} placeholder="Counterparty address (0x...)" className="w-full px-3 py-2 border rounded font-mono text-sm" />
             <div className="flex flex-wrap gap-2">
-              {([['setAllowlisted', true, 'Allow'], ['setAllowlisted', false, 'Remove allow'], ['setDenylisted', true, 'Deny'], ['setDenylisted', false, 'Remove deny']] as const).map(([fn, value, label]) => <button key={label} type="button" disabled={isPending || isConfirming || !isAddress(listAddress)} className="px-3 py-1 border rounded disabled:opacity-50" onClick={() => { if (!isAddress(listAddress)) return; writeContract({chainId: CHAIN_ID, address: mandateAddress, abi: mandateAbi, functionName: fn, args: [mandateId, listAddress, value]}); }}>{label}</button>)}
+              {([['setAllowlisted', true, 'Allow'], ['setAllowlisted', false, 'Remove allow'], ['setDenylisted', true, 'Deny'], ['setDenylisted', false, 'Remove deny']] as const).map(([fn, value, label]) => <button key={label} type="button" disabled={isPending || isConfirming || !isAddress(listAddress)} className="px-3 py-1 border rounded disabled:opacity-50" onClick={() => { if (!isAddress(listAddress)) return; writeContract({chainId: net.chainId, address: mandateAddress, abi: mandateAbi, functionName: fn, args: [mandateId, listAddress, value]}); }}>{label}</button>)}
             </div>
             <p className="text-xs text-gray-500">Adding the first allowlisted address enables allowlisting. Removing all entries does not disable it.</p>
           </div>
-          <div className="space-y-2"><p>Rotate agent key (sub-cap and window spending carry over; heartbeat is reset)</p><div className="flex flex-wrap gap-2"><input value={rotateOld} onChange={e=>setRotateOld(e.target.value)} placeholder="Old agent 0x..." className="input flex-1"/><input value={rotateNew} onChange={e=>setRotateNew(e.target.value)} placeholder="New agent 0x..." className="input flex-1"/><button type="button" className="btn btn-sm" disabled={!isAddress(rotateOld)||!isAddress(rotateNew)||isPending||isConfirming} onClick={()=>{if(isAddress(rotateOld)&&isAddress(rotateNew))writeContract({chainId:CHAIN_ID,address:mandateAddress,abi:mandateAbi,functionName:"rotateAgent",args:[mandateId,rotateOld,rotateNew]});}}>Rotate</button></div></div>
+          <div className="space-y-2"><p>Rotate agent key (sub-cap and window spending carry over; heartbeat is reset)</p><div className="flex flex-wrap gap-2"><input value={rotateOld} onChange={e=>setRotateOld(e.target.value)} placeholder="Old agent 0x..." className="input flex-1"/><input value={rotateNew} onChange={e=>setRotateNew(e.target.value)} placeholder="New agent 0x..." className="input flex-1"/><button type="button" className="btn btn-sm" disabled={!isAddress(rotateOld)||!isAddress(rotateNew)||isPending||isConfirming} onClick={()=>{if(isAddress(rotateOld)&&isAddress(rotateNew))writeContract({chainId:net.chainId,address:mandateAddress,abi:mandateAbi,functionName:"rotateAgent",args:[mandateId,rotateOld,rotateNew]});}}>Rotate</button></div></div>
           <div className="space-y-2">
             <p className="text-sm text-gray-500">Revoke agent</p>
             <div className="flex gap-2">
@@ -324,7 +331,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
               <button
                 onClick={() => {
                   if (!revokeAddr || !mandateId) return;
-                  writeContract({ chainId: CHAIN_ID,
+                  writeContract({ chainId: net.chainId,
                     address: mandateAddress,
                     abi: mandateAbi,
                     functionName: "revokeAgent",
@@ -347,16 +354,16 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
           {isOwner && <div className="space-y-5">
           <LimitRow label="Agent sub-cap per window (0 = off)" busy={isPending || isConfirming} fields={[
             {value: capAgent, set: setCapAgent, placeholder: "Agent (0x...)"}, {value: capValue, set: setCapValue, placeholder: "Cap"}
-          ]} onSubmit={() => { if (!isAddress(capAgent) || capValue === "") return; writeContract({ chainId: CHAIN_ID,address: mandateAddress, abi: mandateAbi, functionName: "setAgentCap", args: [mandateId, capAgent, parseUnits(capValue, 6)]}); }} />
+          ]} onSubmit={() => { if (!isAddress(capAgent) || capValue === "") return; writeContract({ chainId: net.chainId,address: mandateAddress, abi: mandateAbi, functionName: "setAgentCap", args: [mandateId, capAgent, parseUnits(capValue, 6)]}); }} />
           <LimitRow label="Category envelope, total budget (0 = remove)" busy={isPending || isConfirming} fields={[
             {value: envCategory, set: setEnvCategory, placeholder: "Category"}, {value: envBudget, set: setEnvBudget, placeholder: "Budget"}
-          ]} onSubmit={() => { if (!envCategory || new TextEncoder().encode(envCategory).length > 32 || envBudget === "") return; writeContract({ chainId: CHAIN_ID,address: mandateAddress, abi: mandateAbi, functionName: "setEnvelope", args: [mandateId, encodeCategory(envCategory), parseUnits(envBudget, 6)]}); }} />
+          ]} onSubmit={() => { if (!envCategory || new TextEncoder().encode(envCategory).length > 32 || envBudget === "") return; writeContract({ chainId: net.chainId,address: mandateAddress, abi: mandateAbi, functionName: "setEnvelope", args: [mandateId, encodeCategory(envCategory), parseUnits(envBudget, 6)]}); }} />
           <LimitRow label="Heartbeat seconds (0 = off)" busy={isPending || isConfirming} fields={[
             {value: hbSeconds, set: setHbSeconds, placeholder: "Seconds"}
-          ]} onSubmit={() => { if (!/^\d+$/.test(hbSeconds)) return; writeContract({ chainId: CHAIN_ID,address: mandateAddress, abi: mandateAbi, functionName: "setHeartbeatPolicy", args: [mandateId, BigInt(hbSeconds)]}); }} />
+          ]} onSubmit={() => { if (!/^\d+$/.test(hbSeconds)) return; writeContract({ chainId: net.chainId,address: mandateAddress, abi: mandateAbi, functionName: "setHeartbeatPolicy", args: [mandateId, BigInt(hbSeconds)]}); }} />
           <LimitRow label="Guardian (zero address removes it)" busy={isPending || isConfirming} fields={[
             {value: guardianInput, set: setGuardianInput, placeholder: "Guardian (0x...)"}
-          ]} onSubmit={() => { if (!isAddress(guardianInput)) return; writeContract({ chainId: CHAIN_ID,address: mandateAddress, abi: mandateAbi, functionName: "setGuardian", args: [mandateId, guardianInput]}); }} />
+          ]} onSubmit={() => { if (!isAddress(guardianInput)) return; writeContract({ chainId: net.chainId,address: mandateAddress, abi: mandateAbi, functionName: "setGuardian", args: [mandateId, guardianInput]}); }} />
           </div>}
         </div>
       )}
@@ -384,7 +391,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
           </p>
           {fundStatus && <p className="text-sm">{fundStatus}</p>}
           {fundError && <p className="text-sm text-red-700">{fundError}</p>}
-          {fundHash && <a className="text-sm underline" href={`${EXPLORER_URL}/tx/${fundHash}`} target="_blank" rel="noopener noreferrer">View latest approval or funding transaction</a>}
+          {fundHash && <a className="text-sm underline" href={`${net.explorerUrl}/tx/${fundHash}`} target="_blank" rel="noopener noreferrer">View latest approval or funding transaction</a>}
         </div>
       )}
 
@@ -405,7 +412,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
               onClick={() => {
                 if (!withdrawAmount || !mandateId) return;
                 const amount = BigInt(Math.floor(Number(withdrawAmount) * 1e6));
-                writeContract({ chainId: CHAIN_ID,
+                writeContract({ chainId: net.chainId,
                   address: mandateAddress,
                   abi: mandateAbi,
                   functionName: "withdraw",
@@ -427,7 +434,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
       {tab === "exceptions" && (
         <div className="text-sm text-gray-500 space-y-3">
           <p>Approvers: {lawError ? "unavailable" : !lawState ? "loading…" : lawState.approvers.length ? lawState.approvers.join(", ") : "none found in event history"}. Event history may be incomplete.</p>
-          {isOwner && <div className="space-y-2"><p>Manage approvers (they can approve/reject exceptions and pause the mandate).</p><input className="input" value={approverAddr} onChange={e=>setApproverAddr(e.target.value)} placeholder="Approver 0x..."/><div className="actions">{([['addApprover','Add'],['removeApprover','Remove']] as const).map(([fn,label])=><button key={fn} type="button" className="btn btn-sm btn-quiet" disabled={!isAddress(approverAddr)||isPending||isConfirming} onClick={()=>{if(isAddress(approverAddr))writeContract({chainId:CHAIN_ID,address:mandateAddress,abi:mandateAbi,functionName:fn,args:[mandateId,approverAddr]});}}>{label}</button>)}</div></div>}
+          {isOwner && <div className="space-y-2"><p>Manage approvers (they can approve/reject exceptions and pause the mandate).</p><input className="input" value={approverAddr} onChange={e=>setApproverAddr(e.target.value)} placeholder="Approver 0x..."/><div className="actions">{([['addApprover','Add'],['removeApprover','Remove']] as const).map(([fn,label])=><button key={fn} type="button" className="btn btn-sm btn-quiet" disabled={!isAddress(approverAddr)||isPending||isConfirming} onClick={()=>{if(isAddress(approverAddr))writeContract({chainId:net.chainId,address:mandateAddress,abi:mandateAbi,functionName:fn,args:[mandateId,approverAddr]});}}>{label}</button>)}</div></div>}
           {Number(rules.exceptionMode) === 0 ? <p>This mandate uses hard law. No exceptions are possible.</p> : <>
             <button type="button" className="underline mb-2" onClick={() => void logs.reload()}>Refresh exception requests</button>
             {logs.loading && <p>Loading exception requests...</p>}
@@ -442,7 +449,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
         <p className="text-sm text-green-600">
           Done.{" "}
           <a
-            href={`${EXPLORER_URL}/tx/${hash}`}
+            href={`${net.explorerUrl}/tx/${hash}`}
             target="_blank"
             rel="noopener"
             className="underline"

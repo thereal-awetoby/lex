@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePublicClient } from "wagmi";
 import { hexToString, parseAbiItem } from "viem";
 import { MANDATE_ABI } from "@lex/sdk";
-import { CHAIN_ID, CONTRACTS, DEPLOY_BLOCK } from "@/config/contracts";
+import { useNetwork } from "./useNetwork";
 
 const AGENT_BOUND = parseAbiItem("event AgentBound(uint256 indexed mandateId, address indexed agent)");
 const AGENT_REVOKED = parseAbiItem("event AgentRevoked(uint256 indexed mandateId, address indexed agent)");
@@ -28,18 +28,19 @@ export function categoryLabel(hex: Address): string {
 }
 
 export function useMandateState(mandateId: bigint | undefined, refreshKey?: unknown) {
-  const client = usePublicClient({chainId: CHAIN_ID});
+  const net = useNetwork();
+  const client = usePublicClient({chainId: net.chainId});
   const [state, setState] = useState<MandateState>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const generation = useRef(0);
   const load = useCallback(async () => {
     const seq = ++generation.current;
-    if (!client || mandateId === undefined || !CONTRACTS.mandate) { setState(undefined); return; }
+    if (!client || mandateId === undefined || !net.mandate) { setState(undefined); return; }
     setLoading(true); setError(undefined); setState(undefined);
     try {
       const block = await client.getBlock();
-      const base = {address: CONTRACTS.mandate, args: {mandateId}, fromBlock: DEPLOY_BLOCK, toBlock: block.number} as const;
+      const base = {address: net.mandate, args: {mandateId}, fromBlock: net.deployBlock, toBlock: block.number} as const;
       const [bound, revoked, rotated, envelopeLogs, allowLogs, denyLogs, addedApprovers, removedApprovers] = await Promise.all([
         client.getLogs({...base, event: AGENT_BOUND}), client.getLogs({...base, event: AGENT_REVOKED}),
         client.getLogs({...base, event: AGENT_ROTATED}), client.getLogs({...base, event: ENVELOPE_SET}),
@@ -74,7 +75,7 @@ export function useMandateState(mandateId: bigint | undefined, refreshKey?: unkn
         if (!l.args.category) continue;
         if (l.args.budget === 0n) categories.delete(l.args.category); else categories.add(l.args.category);
       }
-      const read = (functionName: string, args: readonly unknown[]) => client.readContract({address: CONTRACTS.mandate, abi: MANDATE_ABI, functionName, args, blockNumber: block.number} as any);
+      const read = (functionName: string, args: readonly unknown[]) => client.readContract({address: net.mandate, abi: MANDATE_ABI, functionName, args, blockNumber: block.number} as any);
       const [guardian, heartbeatMaxSilence] = await Promise.all([
         read("guardian", [mandateId]) as Promise<Address>, read("heartbeatMaxSilence", [mandateId]) as Promise<bigint>,
       ]);
@@ -94,7 +95,7 @@ export function useMandateState(mandateId: bigint | undefined, refreshKey?: unkn
     } catch (e: any) {
       if (seq === generation.current) setError(e?.shortMessage || e?.message || "Failed to load mandate state");
     } finally { if (seq === generation.current) setLoading(false); }
-  }, [client, mandateId]);
+  }, [client, mandateId, net.mandate, net.deployBlock]);
   useEffect(() => { void load(); return () => { generation.current++; }; }, [load, refreshKey]);
   return {state, loading, error, reload: load};
 }

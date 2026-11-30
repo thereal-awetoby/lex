@@ -10,16 +10,20 @@ import { tokenSymbol as symbolForToken } from "@/lib/law";
 import { MANDATE_ABI } from "@lex/sdk";
 import { Statute } from "./Statute";
 import { useMandateWrite } from "@/hooks/useMandate";
-import { CHAIN_ID, EXPLORER_URL, EXTRA_TOKEN_ERROR, TOKENS } from "@/config/contracts";
+import { pathOn } from "@/config/contracts";
+import { useNetwork } from "@/hooks/useNetwork";
+import { useActiveNetwork } from "@/hooks/useActiveNetwork";
 
 export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
+  const net = useNetwork();
+  const isActive = useActiveNetwork();
   const { address } = useAccount();
-  const client = usePublicClient({chainId: CHAIN_ID});
+  const client = usePublicClient({chainId: net.chainId});
   const [checkingToken, setCheckingToken] = useState(false);
   const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash, error } =
     useMandateWrite();
 
-  const {data: receipt} = useWaitForTransactionReceipt({hash, chainId: CHAIN_ID});
+  const {data: receipt} = useWaitForTransactionReceipt({hash, chainId: net.chainId});
   const createdId = receipt?.status === "success" ? parseEventLogs({abi: MANDATE_ABI, eventName: "MandateCreated", logs: receipt.logs.filter(l => l.address.toLowerCase() === mandateAddress.toLowerCase())})[0]?.args.mandateId : undefined;
   const [formError, setFormError] = useState("");
   const [form, setForm] = useState({
@@ -36,7 +40,7 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
     timelockForRuleChange: "0",
     minCounterpartyTier: "0",
     exceptionMode: "0", // HARD_LAW
-    token: TOKENS.EXTRA?.address ?? TOKENS.USDT,
+    token: net.tokens.EXTRA?.address ?? net.tokens.USDT,
     agent: "",
     allowlist: "",
     denylist: "",
@@ -49,9 +53,9 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
   currentForm.current = form;
   const currentAddress = useRef(address);
   currentAddress.current = address;
-  const tokenSymbol = symbolForToken(form.token, TOKENS);
-  const isExtra = !!TOKENS.EXTRA && form.token.toLowerCase() === TOKENS.EXTRA.address.toLowerCase();
-  const decimals = useReadContract({address: TOKENS.EXTRA?.address, abi: DECIMALS_ABI, chainId: CHAIN_ID, functionName: "decimals", query: {enabled:isExtra, retry:false}});
+  const tokenSymbol = symbolForToken(form.token, net.tokens);
+  const isExtra = !!net.tokens.EXTRA && form.token.toLowerCase() === net.tokens.EXTRA.address.toLowerCase();
+  const decimals = useReadContract({address: net.tokens.EXTRA?.address, abi: DECIMALS_ABI, chainId: net.chainId, functionName: "decimals", query: {enabled:isExtra, retry:false}});
   const extraReady = !isExtra || (!decimals.isError && decimals.data === 6);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -82,10 +86,11 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
     if (isExtra) {
       if (!client || !extraReady) throw new Error("Cannot verify that the configured token has 6 decimals. Check the selected chain and retry.");
       setCheckingToken(true);
-      await verifyExtraToken({expectedChain: CHAIN_ID, getChainId: () => client.getChainId(), readDecimals: () => client.readContract({address: form.token, abi: DECIMALS_ABI, functionName: "decimals"})});
+      await verifyExtraToken({expectedChain: net.chainId, getChainId: () => client.getChainId(), readDecimals: () => client.readContract({address: form.token, abi: DECIMALS_ABI, functionName: "decimals"})});
       if (currentForm.current !== form || currentAddress.current !== address) throw new Error("The form or connected account changed while checking the token. Review and submit again.");
     }
-    writeContract({ chainId: CHAIN_ID,
+    if (!isActive()) return;
+    writeContract({ chainId: net.chainId,
       address: mandateAddress,
       abi: mandateAbi,
       functionName: "createMandate",
@@ -116,13 +121,13 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
           onChange={(e) => setForm({ ...form, token: e.target.value as `0x${string}` })}
           className="w-full mt-1 px-3 py-2 border rounded"
         >
-          {TOKENS.EXTRA && <option value={TOKENS.EXTRA.address}>{TOKENS.EXTRA.symbol} (configured token)</option>}
-          <option value={TOKENS.USDT}>USDT</option>
-          <option value={TOKENS.USDC_E}>USDC.e</option>
+          {net.tokens.EXTRA && <option value={net.tokens.EXTRA.address}>{net.tokens.EXTRA.symbol} (configured token)</option>}
+          <option value={net.tokens.USDT}>USDT</option>
+          <option value={net.tokens.USDC_E}>USDC.e</option>
         </select>
       </label>
-      {EXTRA_TOKEN_ERROR && <p className="error-text">Extra token configuration: {EXTRA_TOKEN_ERROR}</p>}
-      {isExtra && TOKENS.EXTRA && <div className="hint"><p>Configured token on chain {CHAIN_ID}: <span className="hex">{TOKENS.EXTRA.address}</span>. The label is supplied by the app operator, not verified; confirm the address and token behavior before funding.</p><p>{decimals.isError ? "Could not read token decimals. " : decimals.data === undefined ? "Checking token decimals… " : decimals.data === 6 ? "Token reports 6 decimals. " : `Token reports ${decimals.data} decimals; 6 required. `}{(decimals.isError || decimals.data !== 6) && <button type="button" className="underline" onClick={()=>void decimals.refetch()}>Retry</button>}</p></div>}
+      {net.extraTokenError && <p className="error-text">Extra token configuration: {net.extraTokenError}</p>}
+      {isExtra && net.tokens.EXTRA && <div className="hint"><p>Configured token on chain {net.chainId}: <span className="hex">{net.tokens.EXTRA.address}</span>. The label is supplied by the app operator, not verified; confirm the address and token behavior before funding.</p><p>{decimals.isError ? "Could not read token decimals. " : decimals.data === undefined ? "Checking token decimals… " : decimals.data === 6 ? "Token reports 6 decimals. " : `Token reports ${decimals.data} decimals; 6 required. `}{(decimals.isError || decimals.data !== 6) && <button type="button" className="underline" onClick={()=>void decimals.refetch()}>Retry</button>}</p></div>}
 
       <label className="block">
         <span className="text-sm text-gray-500">Agent address</span>
@@ -168,9 +173,9 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
       {(formError || error) && <p className="error-text" role="alert">{formError || (error as any)?.shortMessage || error?.message}</p>}
       {isSuccess && hash && (
         <p className="text-sm text-green-600">
-          Created{createdId !== undefined && <> mandate #{createdId.toString()}. {onCreated && <button type="button" className="underline" onClick={() => onCreated(createdId)}>Fund mandate</button>} · <Link href={`/m/${createdId}`} className="underline">Public page</Link></>}. {" "}
+          Created{createdId !== undefined && <> mandate #{createdId.toString()}. {onCreated && <button type="button" className="underline" onClick={() => onCreated(createdId)}>Fund mandate</button>} · <Link href={pathOn(net, `/m/${createdId}`)} className="underline">Public page</Link></>}. {" "}
           <a
-            href={`${EXPLORER_URL}/tx/${hash}`}
+            href={`${net.explorerUrl}/tx/${hash}`}
             target="_blank"
             rel="noopener"
             className="underline"

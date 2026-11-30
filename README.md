@@ -67,7 +67,7 @@ A category is chosen by the agent, so an envelope cannot prevent a compromised a
 - **Hard law:** no exceptions.
 - **Governed:** an agent can request an exception. It executes after the configured approval threshold, or after one approval plus a configured time delay, or on the owner's approval if neither is set. Paused status, denylist, absolute ceiling, envelope, agent binding, sub-cap, heartbeat and balance are checked again at execution time.
 
-The app can relay signed intents at `POST /api/relay`. Set a dedicated `RELAYER_PRIVATE_KEY` and optionally `RELAY_MANDATE_IDS`, and configure `LEX_RELAYER_URL` for the MCP server. Set `HSK_CHAIN_ID=133` and the matching `HSK_RPC_URL` for MCP testnet use. The relayer dry-runs each intent, but policy may change before mining; always check the returned on-chain `decision` and `paid` fields, not just `relayed`. MCP independently verifies a claimed payment against the configured chain. The endpoint is unauthenticated and has no built-in rate limit: restrict it at the infrastructure layer and keep only limited gas on the relayer key. A gasless agent still needs another means of sending heartbeats if its mandate requires them.
+The app can relay signed intents at `POST /api/relay` (mainnet) and `POST /testnet/api/relay` (testnet). Configure `TESTNET_RELAYER_PRIVATE_KEY` and optionally `TESTNET_RELAY_MANDATE_IDS` independently for testnet. Set a dedicated `RELAYER_PRIVATE_KEY` and optionally `RELAY_MANDATE_IDS`, and configure `LEX_RELAYER_URL` for the MCP server. Set `HSK_CHAIN_ID=133` and the matching `HSK_RPC_URL` for MCP testnet use. The relayer dry-runs each intent, but policy may change before mining; always check the returned on-chain `decision` and `paid` fields, not just `relayed`. MCP independently verifies a claimed payment against the configured chain. The endpoint is unauthenticated and has no built-in rate limit: restrict it at the infrastructure layer and keep only limited gas on the relayer key. A gasless agent still needs another means of sending heartbeats if its mandate requires them.
 
 ## Receipts
 
@@ -147,7 +147,7 @@ From the repository root, `npm run deploy` **broadcasts to HashKey mainnet and r
 
 For a single agent payment or a read-only preflight, see [the demo guide](docs/DEMO.md#3-an-agent-over-mcp).
 
-Environment variables are listed in `.env.example`. The app defaults to chain 177. Set `NEXT_PUBLIC_CHAIN_ID=133` for testnet and configure the corresponding deployment address and deployment block. Empty RPC/explorer overrides use the selected network's defaults. CI builds and tests the contracts and SDK, tests app funding sequencing, type-checks MCP, builds the app, and runs the proof exercise on local Anvil.
+Environment variables are listed in `.env.example`. The app serves mainnet at `/` and testnet at `/testnet`, with independent addresses, deployment blocks, token options, RPCs and explorers; see `.env.example`. Empty RPC/explorer overrides use each network’s defaults. CI builds and tests the contracts and SDK, tests app funding sequencing, type-checks MCP, builds the app, and runs the proof exercise on local Anvil.
 
 ## MCP server
 
@@ -177,9 +177,9 @@ The app uses the local SDK, which must be built first. For example, on a host su
 | Install | `cd .. && npm ci` |
 | Build | `cd ../sdk && npm run build && cd ../app && npm run build` |
 
-Set `NEXT_PUBLIC_MANDATE_ADDRESS`, `NEXT_PUBLIC_CHAIN_ID` and `NEXT_PUBLIC_DEPLOY_BLOCK` for the same deployment. An optional `NEXT_PUBLIC_TOKEN_ADDRESS` and `NEXT_PUBLIC_TOKEN_SYMBOL` add a configured token on that chain; the console checks that it reports six decimals before creation, but does not verify its identity or token behavior. The deploy script prints an initial log-scan starting block; check the mined receipt and chain before publishing. `NEXT_PUBLIC_DEMO_MANDATE_ID` optionally links an existing mandate from the home page. Set `NEXT_PUBLIC_HSK_RPC_URL` and `NEXT_PUBLIC_EXPLORER_URL` only when overriding the selected network's defaults.
+Set `NEXT_PUBLIC_MANDATE_ADDRESS` and `NEXT_PUBLIC_DEPLOY_BLOCK` for mainnet, and `NEXT_PUBLIC_TESTNET_MANDATE_ADDRESS` and `NEXT_PUBLIC_TESTNET_DEPLOY_BLOCK` for testnet. An optional `NEXT_PUBLIC_TOKEN_ADDRESS` and `NEXT_PUBLIC_TOKEN_SYMBOL` add a configured token on that chain; the console checks that it reports six decimals before creation, but does not verify its identity or token behavior. The deploy script prints an initial log-scan starting block; check the mined receipt and chain before publishing. `NEXT_PUBLIC_DEMO_MANDATE_ID` and `NEXT_PUBLIC_TESTNET_DEMO_MANDATE_ID` optionally link existing mandates on their respective home pages. Testnet equivalents use the `NEXT_PUBLIC_TESTNET_` prefix (see `.env.example`). Set `NEXT_PUBLIC_HSK_RPC_URL` and `NEXT_PUBLIC_EXPLORER_URL` only when overriding the selected network's defaults.
 
-`RELAYER_PRIVATE_KEY` is optional and **server-side only**; unset disables the relayer. Use a dedicated key with a small gas balance. `RELAY_MANDATE_IDS` optionally restricts served mandates. The endpoint has no built-in authentication or rate limit; protect it at the infrastructure layer. Never use a `NEXT_PUBLIC_` variable for a private key.
+`RELAYER_PRIVATE_KEY` and `TESTNET_RELAYER_PRIVATE_KEY` are optional and **server-side only**; unset disables the respective relayer. Use a dedicated key with a small gas balance. `RELAY_MANDATE_IDS` and `TESTNET_RELAY_MANDATE_IDS` independently restrict served mandates. The endpoint has no built-in authentication or rate limit; protect it at the infrastructure layer. Never use a `NEXT_PUBLIC_` variable for a private key.
 
 ## Docs
 
@@ -195,3 +195,7 @@ Set `NEXT_PUBLIC_MANDATE_ADDRESS`, `NEXT_PUBLIC_CHAIN_ID` and `NEXT_PUBLIC_DEPLO
 MIT
 
 The console includes rule-change proposals, approver management, agent rotation, and escrow actions; see [the demo guide](docs/DEMO.md) for authorization, timelock and event-history limitations. Set `NEXT_PUBLIC_APP_URL` to the public deployment origin for social sharing previews. Live mainnet proof artifacts remain pending; see [mainnet proofs](docs/MAINNET_PROOFS.md).
+
+### Migrating an existing testnet app
+
+For a former `NEXT_PUBLIC_CHAIN_ID=133` installation, the old unprefixed public settings and relay key remain assigned to testnet only. Move them to their `NEXT_PUBLIC_TESTNET_` / `TESTNET_` equivalents and remove `NEXT_PUBLIC_CHAIN_ID` before configuring mainnet; rebuild the app after changing public variables. Existing `/m/:id`, `/r/:id` and console mandate links are not redirected across networks: update them to `/testnet/...` explicitly. A disabled network displays an unconfigured message; its relay reports disabled on GET and returns 503 on POST rather than redirecting to HTML. A testnet-only deployment redirects the generic home and empty console to testnet. The two unauthenticated relayers require independent infrastructure access controls and rate limits.

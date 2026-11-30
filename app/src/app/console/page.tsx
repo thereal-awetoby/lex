@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { CreateMandate } from "@/components/CreateMandate";
 import { MandateView } from "@/components/MandateView";
+import { useNetwork } from "@/hooks/useNetwork";
 import { Shell } from "@/components/Shell";
 export default function ConsolePage() {
+  const net = useNetwork();
   const [view, setView] = useState<"create" | "manage">("create");
   const [openId, setOpenId] = useState<bigint>();
   const [openTab, setOpenTab] = useState<"overview" | "fund">("overview");
@@ -17,6 +19,7 @@ export default function ConsolePage() {
   }, []);
   return (
     <Shell current="console" actions={<ConnectWallet />}>
+      {!net.mandate ? <div className="message"><h1 className="h2">{net.label} is not configured</h1><p>No Mandate contract is configured on this network.</p></div> : <>
       <div className="console-head">
         <div className="hero-copy">
           <h1 className="title">Console</h1>
@@ -55,6 +58,7 @@ export default function ConsolePage() {
           initialTab={openTab}
         />
       )}
+      </>}
     </Shell>
   );
 }
