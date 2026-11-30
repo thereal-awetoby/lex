@@ -44,11 +44,11 @@ cd ../app && npm install
 NEXT_PUBLIC_MANDATE_ADDRESS=0x... NEXT_PUBLIC_DEPLOY_BLOCK=<block> npm run dev
 ```
 
-1. Connect a wallet on HashKey Chain.
-2. **Create:** set the caps, ceiling, cooldown and minimum tier, and choose hard law or governed. For governed mandates, set the approvers and either the number of approvals or a time delay. Add the agent address, allowlist and denylist. The console shows the transaction link.
+1. Open `/console` and connect a wallet on HashKey Chain.
+2. **Create:** set the caps, ceiling, cooldown and minimum tier, and choose hard law or governed. For governed mandates, set the approvers and either the number of approvals or a time delay. Add the agent address, allowlist and denylist. The form previews the numbered rules. After creation, the console offers to fund the new mandate.
 3. **Manage:** load the mandate id, then **Fund**. Funding takes two transactions, approve and fund.
 4. **Agents:** bind or revoke agents, edit allow/deny lists, and set counterparty tiers. **Limits:** set sub-cap, envelope, heartbeat, and guardian. **Withdraw:** return unspent funds.
-5. **Overview activity:** decisions with links to receipts. **Exceptions:** refresh requests and approve or reject as owner/approver, or execute a delayed approved request as owner, approver or bound agent. RPC log availability and the configured deployment block determine discovery.
+5. **Activity:** decisions with links to receipts. **Exceptions:** refresh requests and approve or reject as owner/approver, or execute a delayed approved request as owner, approver or bound agent. RPC log availability and the configured deployment block determine discovery.
 6. **Pause:** the owner, an approver, or the guardian can pause. Only the owner can unpause.
 7. **Relay:** connect a bound agent wallet, enter recipient, six-decimal amount and category, then sign. A configured relayer submits allowed preflight results; the UI checks the transaction event and on-chain receipt. A preflight refusal is not an on-chain refusal receipt.
 
@@ -102,7 +102,7 @@ For a single payment from the command line, `scripts/agent-pay.mjs` lists its ar
 No wallet is needed. Set `NEXT_PUBLIC_DEMO_MANDATE_ID` to link an existing mandate on the selected chain from the home page.
 
 - `/r/:receiptId`: the decision and reason, every field, the transaction on the configured explorer (BlockScout by default), and the mandate it belongs to
-- `/m/:mandateId`: the rules in plain terms, a payment checker that calls `canSpend`, and every decision the mandate has made
+- `/m/:mandateId`: the rules as numbered sections, a payment checker that calls `canSpend`, and every decision the mandate has made
 
 ## 5. Three-minute recording plan (not yet recorded)
 

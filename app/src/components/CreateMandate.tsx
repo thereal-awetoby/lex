@@ -1,23 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { useAccount } from "wagmi";
+import { useAccount, useWaitForTransactionReceipt } from "wagmi";
+import Link from "next/link";
+import { isAddress, parseEventLogs, parseUnits } from "viem";
+import { MANDATE_ABI } from "@lex/sdk";
+import { Statute } from "./Statute";
 import { useMandateWrite } from "@/hooks/useMandate";
 import { CHAIN_ID, EXPLORER_URL, TOKENS } from "@/config/contracts";
-import { encodeCategory } from "@lex/sdk";
 
-export function CreateMandate() {
+export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
   const { address } = useAccount();
-  const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash } =
+  const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash, error } =
     useMandateWrite();
 
+  const {data: receipt} = useWaitForTransactionReceipt({hash, chainId: CHAIN_ID});
+  const createdId = receipt?.status === "success" ? parseEventLogs({abi: MANDATE_ABI, eventName: "MandateCreated", logs: receipt.logs.filter(l => l.address.toLowerCase() === mandateAddress.toLowerCase())})[0]?.args.mandateId : undefined;
+  const [formError, setFormError] = useState("");
   const [form, setForm] = useState({
-    perTxCap: "100",
-    rollingWindowCap: "500",
-    perCounterpartyCap: "200",
-    perCategoryCap: "300",
-    cooldownSeconds: "60",
-    absoluteCeiling: "1000",
+    perTxCap: "1",
+    rollingWindowCap: "5",
+    perCounterpartyCap: "0",
+    perCategoryCap: "0",
+    cooldownSeconds: "0",
+    absoluteCeiling: "2",
     activeWindowStart: "0",
     activeWindowEnd: "0",
     timelockForRuleChange: "0",
@@ -38,28 +44,32 @@ export function CreateMandate() {
     e.preventDefault();
     if (!address) return;
 
-    const decimals = 6n;
-    const toUnits = (val: string) => BigInt(Math.floor(Number(val) * 1e6));
+    setFormError("");
+    try {
+    const toUnits = (val: string) => { if (!/^\d+(?:\.\d{1,6})?$/.test(val || "0")) throw new Error("Amounts must be non-negative, with at most 6 decimals."); return parseUnits(val || "0", 6); };
 
+    const integer = (value: string) => { if (!/^\d{1,78}$/.test(value || "0")) throw new Error("Integer fields must be non-negative whole numbers."); const n = BigInt(value || "0"); if (n >= 2n ** 256n) throw new Error("Integer is too large."); return n; };
+    const approvals = integer(form.approvalsRequired);
+    if (approvals > 255n) throw new Error("Approval threshold must not exceed 255.");
     const rules = {
       perTxCap: toUnits(form.perTxCap),
       rollingWindowCap: toUnits(form.rollingWindowCap),
       rollingWindowDuration: 86400n,
       perCounterpartyCap: toUnits(form.perCounterpartyCap),
       perCategoryCap: toUnits(form.perCategoryCap),
-      cooldownSeconds: BigInt(form.cooldownSeconds),
+      cooldownSeconds: integer(form.cooldownSeconds),
       activeWindowStart: 0n,
       activeWindowEnd: 0n,
-      minCounterpartyTier: BigInt(form.minCounterpartyTier || "0"),
+      minCounterpartyTier: integer(form.minCounterpartyTier),
       absoluteCeiling: toUnits(form.absoluteCeiling),
       exceptionMode: Number(form.exceptionMode),
       preferredRail: 0, // HSP
-      exceptionApprovalThreshold: form.exceptionMode === "1" ? Number(form.approvalsRequired || "0") : 0,
-      exceptionTimeDelay: form.exceptionMode === "1" ? BigInt(form.exceptionTimeDelay || "0") : 0n,
-      timelockForRuleChange: BigInt(form.timelockForRuleChange),
+      exceptionApprovalThreshold: form.exceptionMode === "1" ? Number(approvals) : 0,
+      exceptionTimeDelay: form.exceptionMode === "1" ? integer(form.exceptionTimeDelay) : 0n,
+      timelockForRuleChange: integer(form.timelockForRuleChange),
     };
 
-    const agents = form.agent ? [form.agent as `0x${string}`] : [];
+    const agents = form.agent.trim() ? [form.agent.trim() as `0x${string}`] : [];
     const allowlistAddrs = form.allowlist
       ? form.allowlist.split(",").map((a) => a.trim() as `0x${string}`)
       : [];
@@ -71,16 +81,24 @@ export function CreateMandate() {
       ? form.denylist.split(",").map((a) => a.trim() as `0x${string}`)
       : [];
 
+    if ([...agents, ...allowlistAddrs, ...denylistAddrs, ...approverAddrs].some(a => !isAddress(a))) throw new Error("Enter valid addresses separated by commas.");
     writeContract({ chainId: CHAIN_ID,
       address: mandateAddress,
       abi: mandateAbi,
       functionName: "createMandate",
       args: [rules, form.token as `0x${string}`, agents, allowlistAddrs, denylistAddrs, approverAddrs],
     });
+    } catch (e: any) { setFormError(e?.message || "Invalid input"); }
   };
 
+  const draftUnits = (v: string) => { try { return /^\d+(?:\.\d{1,6})?$/.test(v || "0") ? parseUnits(v || "0", 6) : 0n; } catch { return 0n; } };
+  const draftInt = (v: string) => /^\d+$/.test(v) ? BigInt(v) : 0n;
+  const draftList = (v: string) => v.split(",").map(s=>s.trim()).filter(a => isAddress(a)) as `0x${string}`[];
+  const allow = draftList(form.allowlist);
+  const draft = {symbol: tokenSymbol, rules: {perTxCap:draftUnits(form.perTxCap), rollingWindowCap:draftUnits(form.rollingWindowCap), rollingWindowDuration:86400n, perCounterpartyCap:draftUnits(form.perCounterpartyCap), perCategoryCap:draftUnits(form.perCategoryCap), cooldownSeconds:draftInt(form.cooldownSeconds), activeWindowStart:0n, activeWindowEnd:0n, minCounterpartyTier:draftInt(form.minCounterpartyTier), absoluteCeiling:draftUnits(form.absoluteCeiling), exceptionMode:Number(form.exceptionMode), exceptionApprovalThreshold:form.exceptionMode === "1" ? draftInt(form.approvalsRequired) : 0n, exceptionTimeDelay:form.exceptionMode === "1" ? draftInt(form.exceptionTimeDelay) : 0n, timelockForRuleChange:draftInt(form.timelockForRuleChange)}, allowlist:{enabled:allow.length>0,addresses:allow}, denylist:draftList(form.denylist), agentCaps:[], envelopes:[], heartbeatMaxSilence:0n};
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
+    <div className="create-layout"><form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
       <h2 className="text-lg font-medium">Create Mandate</h2>
 
       <div className="grid grid-cols-2 gap-3">
@@ -88,6 +106,7 @@ export function CreateMandate() {
           <span className="text-sm text-gray-500">Per-tx cap ({tokenSymbol})</span>
           <input
             type="number"
+            min="0" step="any"
             value={form.perTxCap}
             onChange={(e) => setForm({ ...form, perTxCap: e.target.value })}
             className="w-full mt-1 px-3 py-2 border rounded"
@@ -97,6 +116,7 @@ export function CreateMandate() {
           <span className="text-sm text-gray-500">Rolling 24h cap ({tokenSymbol})</span>
           <input
             type="number"
+            min="0" step="any"
             value={form.rollingWindowCap}
             onChange={(e) => setForm({ ...form, rollingWindowCap: e.target.value })}
             className="w-full mt-1 px-3 py-2 border rounded"
@@ -106,6 +126,7 @@ export function CreateMandate() {
           <span className="text-sm text-gray-500">Per-counterparty cap</span>
           <input
             type="number"
+            min="0" step="any"
             value={form.perCounterpartyCap}
             onChange={(e) => setForm({ ...form, perCounterpartyCap: e.target.value })}
             className="w-full mt-1 px-3 py-2 border rounded"
@@ -115,6 +136,7 @@ export function CreateMandate() {
           <span className="text-sm text-gray-500">Per-category cap</span>
           <input
             type="number"
+            min="0" step="any"
             value={form.perCategoryCap}
             onChange={(e) => setForm({ ...form, perCategoryCap: e.target.value })}
             className="w-full mt-1 px-3 py-2 border rounded"
@@ -144,6 +166,7 @@ export function CreateMandate() {
           <span className="text-sm text-gray-500">Absolute ceiling ({tokenSymbol})</span>
           <input
             type="number"
+            min="0" step="any"
             value={form.absoluteCeiling}
             onChange={(e) => setForm({ ...form, absoluteCeiling: e.target.value })}
             className="w-full mt-1 px-3 py-2 border rounded"
@@ -245,9 +268,10 @@ export function CreateMandate() {
         {isPending ? "Confirm in wallet..." : isConfirming ? "Confirming..." : "Create Mandate"}
       </button>
 
+      {(formError || error) && <p className="error-text" role="alert">{formError || (error as any)?.shortMessage || error?.message}</p>}
       {isSuccess && hash && (
         <p className="text-sm text-green-600">
-          Created.{" "}
+          Created{createdId !== undefined && <> mandate #{createdId.toString()}. {onCreated && <button type="button" className="underline" onClick={() => onCreated(createdId)}>Fund mandate</button>} · <Link href={`/m/${createdId}`} className="underline">Public page</Link></>}. {" "}
           <a
             href={`${EXPLORER_URL}/tx/${hash}`}
             target="_blank"
@@ -258,6 +282,6 @@ export function CreateMandate() {
           </a>
         </p>
       )}
-    </form>
+    </form><aside className="draft" aria-label="How the mandate will read"><h2 className="h3">How the mandate will read</h2><p className="hint">Preview only; validate all fields before creating.</p><Statute law={draft} compact /></aside></div>
   );
 }

@@ -10,12 +10,14 @@ const AGENT_BOUND = parseAbiItem("event AgentBound(uint256 indexed mandateId, ad
 const AGENT_REVOKED = parseAbiItem("event AgentRevoked(uint256 indexed mandateId, address indexed agent)");
 const AGENT_ROTATED = parseAbiItem("event AgentRotated(uint256 indexed mandateId, address indexed oldAgent, address indexed newAgent)");
 const ENVELOPE_SET = parseAbiItem("event EnvelopeSet(uint256 indexed mandateId, bytes32 indexed category, uint256 budget)");
+const ALLOWLIST_UPDATED = parseAbiItem("event AllowlistUpdated(uint256 indexed mandateId, address addr, bool allowed)");
+const DENYLIST_UPDATED = parseAbiItem("event DenylistUpdated(uint256 indexed mandateId, address addr, bool denied)");
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 type Address = `0x${string}`;
 export interface AgentState {address: Address; cap: bigint; spentInWindow: bigint; lastHeartbeat: bigint; stale: boolean}
 export interface EnvelopeState {category: Address; label: string; budget: bigint; spent: bigint; remaining: bigint}
-export interface MandateState {agents: AgentState[]; envelopes: EnvelopeState[]; guardian?: Address; heartbeatMaxSilence: bigint; timestamp: bigint}
+export interface MandateState {agents: AgentState[]; envelopes: EnvelopeState[]; guardian?: Address; heartbeatMaxSilence: bigint; timestamp: bigint; allowlist: {enabled: boolean; addresses: Address[]}; denylist: Address[]}
 type Ordered = {blockNumber: bigint | null; logIndex: number | null};
 const chainOrder = (a: Ordered, b: Ordered) => a.blockNumber === b.blockNumber ? (a.logIndex ?? 0) - (b.logIndex ?? 0) : (a.blockNumber ?? 0n) < (b.blockNumber ?? 0n) ? -1 : 1;
 export function categoryLabel(hex: Address): string {
@@ -36,10 +38,23 @@ export function useMandateState(mandateId: bigint | undefined, refreshKey?: unkn
     try {
       const block = await client.getBlock();
       const base = {address: CONTRACTS.mandate, args: {mandateId}, fromBlock: DEPLOY_BLOCK, toBlock: block.number} as const;
-      const [bound, revoked, rotated, envelopeLogs] = await Promise.all([
+      const [bound, revoked, rotated, envelopeLogs, allowLogs, denyLogs] = await Promise.all([
         client.getLogs({...base, event: AGENT_BOUND}), client.getLogs({...base, event: AGENT_REVOKED}),
         client.getLogs({...base, event: AGENT_ROTATED}), client.getLogs({...base, event: ENVELOPE_SET}),
+        client.getLogs({...base, event: ALLOWLIST_UPDATED}), client.getLogs({...base, event: DENYLIST_UPDATED}),
       ]);
+      const allowSet = new Set<Address>(), denySet = new Set<Address>();
+      let allowlistEnabled = false;
+      for (const l of [...allowLogs].sort(chainOrder)) {
+        if (!l.args.addr) continue;
+        const addr = l.args.addr.toLowerCase() as Address;
+        if (l.args.allowed) { allowlistEnabled = true; allowSet.add(addr); } else allowSet.delete(addr);
+      }
+      for (const l of [...denyLogs].sort(chainOrder)) {
+        if (!l.args.addr) continue;
+        const addr = l.args.addr.toLowerCase() as Address;
+        if (l.args.denied) denySet.add(addr); else denySet.delete(addr);
+      }
       const changes = [
         ...bound.map(l => ({...l, apply: (set: Set<string>) => {if (l.args.agent) set.add(l.args.agent.toLowerCase());}})),
         ...revoked.map(l => ({...l, apply: (set: Set<string>) => {if (l.args.agent) set.delete(l.args.agent.toLowerCase());}})),
@@ -67,7 +82,7 @@ export function useMandateState(mandateId: bigint | undefined, refreshKey?: unkn
         const [budget, spent] = await read("getEnvelope", [mandateId, category]) as readonly [bigint, bigint];
         return {category, label: categoryLabel(category), budget, spent, remaining: spent >= budget ? 0n : budget - spent};
       }));
-      if (seq === generation.current) setState({agents, envelopes, guardian: guardian.toLowerCase() === ZERO ? undefined : guardian, heartbeatMaxSilence, timestamp: block.timestamp});
+      if (seq === generation.current) setState({agents, envelopes, guardian: guardian.toLowerCase() === ZERO ? undefined : guardian, heartbeatMaxSilence, timestamp: block.timestamp, allowlist: {enabled: allowlistEnabled, addresses: [...allowSet]}, denylist: [...denySet]});
     } catch (e: any) {
       if (seq === generation.current) setError(e?.shortMessage || e?.message || "Failed to load mandate state");
     } finally { if (seq === generation.current) setLoading(false); }
