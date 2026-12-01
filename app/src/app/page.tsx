@@ -1,128 +1,156 @@
 "use client";
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
-import { Seal } from "@/components/Seal";
 import { ActivityFeed } from "@/components/ActivityFeed";
+import { Simulator } from "@/components/landing/Simulator";
+import { ReceiptAnatomy } from "@/components/landing/ReceiptAnatomy";
+import { RuleSeal } from "@/components/landing/RuleSeal";
+import { AgentSession } from "@/components/landing/AgentSession";
 import { useMandateRead, useReceipt } from "@/hooks/useMandate";
 import { useMandateLogs } from "@/hooks/useMandateLogs";
 import { pathOn } from "@/config/contracts";
 import { useNetwork } from "@/hooks/useNetwork";
-import {
-  VERDICT,
-  citation,
-  decisionKind,
-  fmtAmount,
-  shortHex,
-  tokenSymbol,
-} from "@/lib/law";
+import { tokenSymbol } from "@/lib/law";
+import { EXAMPLE_HASH, type FullRules } from "@/lib/policySeal";
+
+const SOURCE_URL = "https://github.com/thereal-awetoby/lex";
 export default function Home() {
-  const net = useNetwork();
-  const demoId = net.mandate ? net.demoMandateId : undefined;
-  const { data } = useMandateRead(demoId);
-  const logs = useMandateLogs(demoId);
-  const latest = logs.decisions[0];
-  const { data: receipt } = useReceipt(latest?.receiptId);
-  const symbol = tokenSymbol((data as any)?.[2], net.tokens);
-  const policyHash = receipt?.policyHash;
+  const net = useNetwork(),
+    demoId = net.mandate ? net.demoMandateId : undefined;
+  const { data } = useMandateRead(demoId),
+    logs = useMandateLogs(demoId);
+  const candidate = data as any;
+  const mandate =
+    candidate?.[0] &&
+    candidate[0].toLowerCase() !== "0x0000000000000000000000000000000000000000"
+      ? candidate
+      : undefined;
+  const symbol = tokenSymbol(mandate?.[2], net.tokens) || "tokens";
+  const policyHash = mandate?.[4] as `0x${string}` | undefined,
+    rules = mandate?.[5] as FullRules | undefined;
+  const featured =
+    logs.decisions.find((d) => d.decision === 1) ?? logs.decisions[0];
+  const { data: receipt } = useReceipt(featured?.receiptId);
+  // Never label a current or example hash as a historical receipt's policy hash.
+  const featuredHash =
+    featured && receipt?.receiptId === featured.receiptId
+      ? receipt.policyHash
+      : featured
+        ? undefined
+        : EXAMPLE_HASH;
   return (
     <Shell current="home">
-      {!net.mandate && <p className="notice">{net.label} has no configured Mandate contract.</p>}
-      <section className="hero">
-        <div className="hero-copy">
-          <h1 className="title">Give an AI agent a budget it can’t exceed.</h1>
-          <p className="lead">
-            An owner funds a mandate on HashKey Chain and binds agent keys to
-            it. The contract checks authorized payment attempts against the
-            owner’s rules and records decisions as receipts.
-          </p>
-          <div className="actions">
-            {demoId !== undefined && (
-              <Link className="btn" href={pathOn(net, `/m/${demoId}`)}>
-                Open the demo mandate
+      {!net.mandate && (
+        <p className="notice">
+          {net.label} has no configured Mandate contract.
+        </p>
+      )}
+      <section className="landing-hero">
+        <div className="landing-intro">
+          <h1 className="title landing-title">
+            Give an AI agent a budget it can’t exceed.
+          </h1>
+          <div className="landing-lede">
+            <p className="lead">
+              An owner funds a mandate on HashKey Chain and binds agent keys to
+              it. The contract checks authorized payment attempts against the
+              owner’s rules and records decisions as receipts.
+            </p>
+            <div className="actions">
+              {demoId !== undefined && (
+                <Link href={pathOn(net, `/m/${demoId}`)} className="btn">
+                  Open the demo mandate
+                </Link>
+              )}
+              <Link
+                href={pathOn(net, "/console")}
+                className={demoId !== undefined ? "btn btn-quiet" : "btn"}
+              >
+                Open the console
               </Link>
-            )}
-            <Link
-              className={`btn${demoId !== undefined ? " btn-quiet" : ""}`}
-              href={pathOn(net, "/console")}
-            >
-              Open the console
-            </Link>
+            </div>
           </div>
         </div>
-        {demoId !== undefined && (
-          <aside className="slip" aria-label="Latest decision">
-            {policyHash && (
-              <Seal hash={policyHash} size={190} className="slip-seal" />
-            )}
-            <p className="slip-label">
-              Latest decision on mandate {demoId.toString()}
-            </p>
-            {logs.error ? (
-              <p className="error-text">
-                Couldn’t read decisions: {logs.error}
-              </p>
-            ) : !latest ? (
-              <p className="slip-cite">
-                {logs.loading
-                  ? "Reading from the chain…"
-                  : "No decisions found."}
-              </p>
-            ) : (
-              <>
-                <p
-                  className={`slip-verdict is-${decisionKind(latest.decision)}`}
-                >
-                  {VERDICT[decisionKind(latest.decision)]}
-                </p>
-                <p className="slip-amount">
-                  {fmtAmount(latest.amount)} {symbol} to{" "}
-                  <span className="hex is-short" title={latest.counterparty}>
-                    {shortHex(latest.counterparty)}
-                  </span>
-                </p>
-                <p className="slip-cite">
-                  {latest.decision === 0
-                    ? "Within the rules."
-                    : latest.decision === 2
-                      ? "Paid under an approved exception."
-                      : latest.decision === 1
-                        ? `${citation(latest.reasonCode)}.`
-                        : "Unknown decision."}
-                </p>
-                <div className="slip-foot">
-                  <Link href={pathOn(net, `/r/${latest.receiptId}`)}>
-                    Receipt {latest.receiptId.toString()}
-                  </Link>
-                  <a
-                    href={`${net.explorerUrl}/tx/${latest.txHash}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Transaction {shortHex(latest.txHash)}
-                  </a>
-                </div>
-              </>
-            )}
-          </aside>
-        )}
+        <Simulator />
       </section>
-      {demoId !== undefined && logs.decisions.length > 1 && (
-        <section className="section">
+      <ReceiptAnatomy
+        decision={featured}
+        mandateId={demoId}
+        symbol={symbol}
+        policyHash={featuredHash}
+      />
+      <RuleSeal
+        key={`${net.key}:${demoId ?? "example"}:${policyHash ?? "loading"}`}
+        mandateId={demoId}
+        rules={rules}
+        policyHash={policyHash}
+        symbol={rules ? symbol : "USDT"}
+      />
+      <AgentSession />
+      {demoId !== undefined && (
+        <section className="section" aria-labelledby="live-title">
           <div className="section-head">
-            <h2 className="h2">
-              Recent decisions on mandate {demoId.toString()}
-            </h2>
-            <Link href={pathOn(net, `/m/${demoId}`)}>Rules and decisions</Link>
+            <div>
+              <h2 className="h2" id="live-title">
+                Live on HashKey Chain{net.key === "testnet" ? " testnet" : ""}
+              </h2>
+              <p className="section-note">
+                Decisions on mandate {demoId.toString()}, read from the
+                configured chain.
+              </p>
+            </div>
           </div>
           <ActivityFeed
             decisions={logs.decisions}
             loading={logs.loading}
             error={logs.error}
             symbol={symbol}
-            limit={6}
+            limit={5}
           />
+          <p className="link-row">
+            <Link href={pathOn(net, `/m/${demoId}`)}>
+              Mandate {demoId.toString()}: rules and decisions
+            </Link>
+            <a
+              href={`${net.explorerUrl}/address/${net.mandate}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Contract on the explorer
+            </a>
+            <a
+              href={`${SOURCE_URL}/blob/main/docs/MAINNET_PROOFS.md`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Mainnet proof status
+            </a>
+          </p>
         </section>
       )}
+      <section className="closing" aria-labelledby="closing-title">
+        <h2 className="title" id="closing-title">
+          Set up a mandate
+        </h2>
+        <p className="lead">
+          In the console, write the rules, bind your agent’s key and fund the
+          mandate. The contract applies the rules to authorized payment attempts
+          and keeps the record.
+        </p>
+        <div className="actions">
+          <Link href={pathOn(net, "/console")} className="btn">
+            Open the console
+          </Link>
+          <a
+            href={SOURCE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-quiet"
+          >
+            Read the code
+          </a>
+        </div>
+      </section>
     </Shell>
   );
 }
