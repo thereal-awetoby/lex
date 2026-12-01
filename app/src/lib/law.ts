@@ -51,12 +51,13 @@ export const tokenSymbol = (
         : tokens.EXTRA && token.toLowerCase() === tokens.EXTRA.address.toLowerCase()
           ? tokens.EXTRA.symbol
           : "tokens";
+const count = (n: bigint, unit: string) => `${n} ${unit}${n === 1n ? "" : "s"}`;
 const span = (s: bigint) =>
   s % 86400n === 0n && s >= 86400n
-    ? `${s / 86400n} day(s)`
+    ? count(s / 86400n, "day")
     : s % 3600n === 0n && s >= 3600n
-      ? `${s / 3600n} hour(s)`
-      : `${s} seconds`;
+      ? count(s / 3600n, "hour")
+      : count(s, "second");
 const clock = (s: bigint) =>
   `${String(s / 3600n).padStart(2, "0")}:${String((s % 3600n) / 60n).padStart(2, "0")}:${String(s % 60n).padStart(2, "0")}`;
 const amt = (n: bigint, symbol: string) => `${fmtAmount(n)} ${symbol}`;
