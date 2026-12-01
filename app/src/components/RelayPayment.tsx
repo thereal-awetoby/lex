@@ -11,7 +11,7 @@ import { useActiveNetwork } from "@/hooks/useActiveNetwork";
 const ZERO = `0x${"00".repeat(32)}` as const;
 
 /** The connected bound agent signs; the server pays gas for an allowed intent. */
-export function RelayPayment({mandateId}: {mandateId: bigint}) {
+export function RelayPayment({mandateId, symbol="tokens"}: {mandateId: bigint; symbol?: string}) {
   const net = useNetwork();
   const isActive = useActiveNetwork();
   const {address, chainId} = useAccount();
@@ -75,15 +75,5 @@ export function RelayPayment({mandateId}: {mandateId: bigint}) {
     } finally { setBusy(false); }
   };
 
-  return <section className="space-y-3 text-sm">
-    <p>Sign a spend intent with a bound agent wallet. The app relayer pays gas if enabled; state may change after preflight.</p>
-    <div className="grid gap-2"><input value={counterparty} onChange={e => setCounterparty(e.target.value)} placeholder="Recipient (0x...)" className="px-3 py-2 border rounded font-mono" />
-      <input value={amount} onChange={e => setAmount(e.target.value)} placeholder="Amount (6-decimal token)" className="px-3 py-2 border rounded" />
-      <input value={category} onChange={e => setCategory(e.target.value)} placeholder="Category" className="px-3 py-2 border rounded" /></div>
-    <button type="button" disabled={busy || !address} onClick={() => void submit()} className="px-4 py-2 bg-black text-white rounded disabled:opacity-50">{busy ? "Signing / confirming..." : "Sign and relay payment"}</button>
-    {!address && <p className="text-gray-500">Connect an agent wallet to sign.</p>}
-    {message && <p role="status">{message}</p>}
-    {receiptId !== undefined && <a className="underline block" href={pathOn(net, `/r/${receiptId}`)}>View receipt #{receiptId.toString()}</a>}
-    {txHash && <a className="underline block break-all" href={`${net.explorerUrl}/tx/${txHash}`} target="_blank" rel="noopener noreferrer">View transaction {txHash}</a>}
-  </section>;
+  return <section className="panel-block"><h2 className="h2">Pay through the relayer</h2><p className="hint">A bound agent signs the payment; the configured relayer submits it and pays gas. State can change after preflight.</p><div className="field-grid"><div className="field"><label className="field-label" htmlFor="relay-to">Recipient</label><input id="relay-to" className="input hex-input" value={counterparty} onChange={e=>setCounterparty(e.target.value)} placeholder="0x…" autoComplete="off"/></div><div className="field"><label className="field-label" htmlFor="relay-amount">Amount</label><span className="unit-field"><input id="relay-amount" className="input" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00"/><span className="unit" aria-hidden="true">{symbol}</span></span></div><div className="field"><label className="field-label" htmlFor="relay-category">Category</label><input id="relay-category" className="input" value={category} onChange={e=>setCategory(e.target.value)}/><p className="hint">Up to 32 UTF-8 bytes.</p></div></div><div className="actions"><button type="button" className="btn btn-sm" disabled={busy||!address} onClick={()=>void submit()}>{busy?"Signing and confirming…":"Sign and send"}</button></div>{!address && <p className="muted">Connect a bound agent wallet to sign.</p>}{message&&<p className="notice" role="status">{message}</p>}{receiptId!==undefined&&<a href={pathOn(net,`/r/${receiptId}`)}>Open receipt {receiptId.toString()}</a>}{txHash&&<a className="hex" href={`${net.explorerUrl}/tx/${txHash}`} target="_blank" rel="noopener noreferrer">Transaction {txHash}</a>}</section>;
 }

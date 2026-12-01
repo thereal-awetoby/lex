@@ -12,11 +12,13 @@ export function ExceptionQueue({
   canAct,
   canExecute,
   timeDelay,
+  symbol = "",
 }: {
   exceptionIds: bigint[];
   canAct: boolean;
   canExecute: boolean;
   timeDelay: bigint;
+  symbol?: string;
 }) {
   if (exceptionIds.length === 0) {
     return <p className="text-sm text-gray-500">No exception requests.</p>;
@@ -24,13 +26,13 @@ export function ExceptionQueue({
   return (
     <div className="space-y-2">
       {exceptionIds.map((id) => (
-        <ExceptionRow key={id.toString()} id={id} canAct={canAct} canExecute={canExecute} timeDelay={timeDelay} />
+        <ExceptionRow key={id.toString()} id={id} canAct={canAct} canExecute={canExecute} timeDelay={timeDelay} symbol={symbol} />
       ))}
     </div>
   );
 }
 
-function ExceptionRow({ id, canAct, canExecute, timeDelay }: { id: bigint; canAct: boolean; canExecute: boolean; timeDelay: bigint }) {
+function ExceptionRow({ id, canAct, canExecute, timeDelay, symbol }: { id: bigint; canAct: boolean; canExecute: boolean; timeDelay: bigint; symbol: string }) {
   const net = useNetwork();
   const { data, refetch, error: readError, isLoading } = useException(id);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
@@ -59,13 +61,13 @@ function ExceptionRow({ id, canAct, canExecute, timeDelay }: { id: bigint; canAc
   };
 
   return (
-    <div className="border rounded p-3 text-sm space-y-1">
-      <div className="flex justify-between">
+    <div className="exception-item">
+      <div className="exception-head">
         <span className="font-medium">Exception #{id.toString()}</span>
         <span className="text-gray-500">{status}</span>
       </div>
       <p>
-        {formatUnits(e.amount, 6)} to <span className="font-mono text-xs">{e.counterparty}</span>
+        {formatUnits(e.amount, 6)} {symbol} to <span className="font-mono text-xs">{e.counterparty}</span>
       </p>
       <p className="text-gray-500">{e.reason}</p>
       <p className="text-gray-500">Approvals: {e.approvalCount.toString()}. Approval may execute immediately if the threshold is met; execution rechecks non-overridable rules.</p>
@@ -74,14 +76,14 @@ function ExceptionRow({ id, canAct, canExecute, timeDelay }: { id: bigint; canAc
           {canAct && <><button
             onClick={() => act("approveException")}
             disabled={busy}
-            className="px-3 py-1 bg-black text-white rounded disabled:opacity-50"
+            className="btn btn-sm"
           >
             Approve
           </button>
           <button
             onClick={() => act("rejectException")}
             disabled={busy}
-            className="px-3 py-1 border rounded disabled:opacity-50"
+            className="btn btn-sm btn-quiet"
           >
             Reject
           </button></>}
@@ -89,7 +91,7 @@ function ExceptionRow({ id, canAct, canExecute, timeDelay }: { id: bigint; canAc
             <button
               onClick={() => act("executeException")}
               disabled={busy}
-              className="px-3 py-1 border rounded disabled:opacity-50"
+              className="btn btn-sm btn-quiet"
             >
               Execute
             </button>

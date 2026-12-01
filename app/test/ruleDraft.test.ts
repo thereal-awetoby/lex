@@ -13,3 +13,23 @@ test("diff shows exact changed values only",()=>{
  const changes=ruleChanges(rules,{...rules,perTxCap:1234568n,activeWindowStart:3602n});
  assert.deepEqual(changes.map(c=>[c.key,c.from,c.to]),[["perTxCap","1.234567","1.234568"],["activeWindowStart","3601","3602"]]);
 });
+
+test("readable changes keep exact amounts, zero defaults and seconds distinct", async()=>{
+ const {describeValue, describeActiveWindow, clock, fromClock, duration, durationSeconds} = await import("../src/lib/ruleDraft.ts");
+ assert.equal(describeValue("perTxCap", 1n, "USDT"), "0.000001 USDT");
+ assert.equal(describeValue("perTxCap", 0n, "USDT"), "No limit");
+ const changes = ruleChanges({...rules, rollingWindowDuration:0n}, {...rules, rollingWindowDuration:86400n});
+ assert.notEqual(changes[0].fromText, changes[0].toText);
+ assert.equal(describeActiveWindow(0n,0n),"Any time (both fields 0)");
+ assert.equal(describeActiveWindow(0n,3601n),"00:00:00 to 01:00:01 UTC");
+ assert.equal(clock(3601n),"01:00:01");
+ assert.equal(fromClock("01:00:01"),"3601");
+ assert.equal(fromClock("00:00"),"0");
+ assert.equal(fromClock("25:00"),"25:00");
+ assert.equal(clock(86400n),"86400 seconds after midnight");
+ assert.equal(duration(86400n),"24 hours");
+ assert.equal(duration(172800n),"2 days");
+ assert.equal(durationSeconds("2",3600n),"7200");
+ assert.equal(durationSeconds("1.5",3600n),"1.5");
+ assert.ok(parseDraft({...draftFromRules(rules),cooldownSeconds:durationSeconds((2n**256n-1n).toString(),60n)}).errors.length);
+});

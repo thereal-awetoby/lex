@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { useAccount, usePublicClient, useReadContract, useWaitForTransactionReceipt } from "wagmi";
 import Link from "next/link";
 import { isAddress, parseEventLogs } from "viem";
-import { RULE_FIELDS, parseDraft } from "@/lib/ruleDraft";
+import { parseDraft } from "@/lib/ruleDraft";
+import { RuleInputs } from "./RuleInputs";
 import { DECIMALS_ABI, verifyExtraToken } from "@/lib/extraToken";
 import { tokenSymbol as symbolForToken } from "@/lib/law";
 import { MANDATE_ABI } from "@lex/sdk";
@@ -105,85 +106,22 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
   const allow = draftList(form.allowlist);
   const draft = parsedDraft.rules && BigInt(form.activeWindowStart) <= 86399n && BigInt(form.activeWindowEnd) <= 86399n ? {symbol: tokenSymbol, rules: parsedDraft.rules as any, allowlist:{enabled:allow.length>0,addresses:allow}, denylist:draftList(form.denylist), agentCaps:[], envelopes:[], heartbeatMaxSilence:0n} : undefined;
 
-  return (
-    <div className="create-layout"><form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
-      <h2 className="text-lg font-medium">Create Mandate</h2>
-
-      <div className="rule-fields">
-        {RULE_FIELDS.filter(([key]) => form.exceptionMode === "1" || (key !== "exceptionApprovalThreshold" && key !== "exceptionTimeDelay")).map(([key,label,kind]) => <label className="field" key={key}><span className="field-label">{label}</span><input className="input" inputMode={kind === "amount" ? "decimal" : "numeric"} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}
-      </div>
-      {form.exceptionMode === "1" && <label className="block"><span className="text-sm text-gray-500">Approvers (comma-separated; owner can also approve)</span><input className="input" value={form.approvers} onChange={e=>setForm({...form,approvers:e.target.value})} placeholder="0x..., 0x..." /></label>}
-
-      <label className="block">
-        <span className="text-sm text-gray-500">Token</span>
-        <select
-          value={form.token}
-          onChange={(e) => setForm({ ...form, token: e.target.value as `0x${string}` })}
-          className="w-full mt-1 px-3 py-2 border rounded"
-        >
-          {net.tokens.EXTRA && <option value={net.tokens.EXTRA.address}>{net.tokens.EXTRA.symbol} (configured token)</option>}
-          <option value={net.tokens.USDT}>USDT</option>
-          <option value={net.tokens.USDC_E}>USDC.e</option>
-        </select>
-      </label>
+  const set = (key: string, value: string) => setForm(f => ({...f, [key]: value}));
+  const busy = checkingToken || isPending || isConfirming;
+  return <div className="create-layout"><form onSubmit={handleSubmit} className="console-form">
+    <h2 className="h2">New mandate</h2>
+    {!address && <p className="notice">Connect a wallet to create a mandate. That wallet becomes its owner.</p>}
+    <RuleInputs draft={form} set={set} symbol={tokenSymbol} idPrefix="new" governedExtra={<div className="field"><label className="field-label" htmlFor="new-approvers">Approvers</label><input id="new-approvers" className="input hex-input" value={form.approvers} onChange={e=>set("approvers",e.target.value)} placeholder="0x…, 0x…" autoComplete="off"/><p className="hint">The owner and approvers can approve or reject requests. Separate addresses with commas.</p></div>}/>
+    <fieldset className="form-section"><legend className="h3">Agent and lists</legend>
+      <div className="field"><label className="field-label" htmlFor="new-agent">Agent address</label><input id="new-agent" className="input hex-input" value={form.agent} onChange={e=>set("agent",e.target.value)} placeholder="0x…" autoComplete="off"/><p className="hint">You can bind more agents later.</p></div>
+      <div className="field-grid"><div className="field"><label className="field-label" htmlFor="new-allowlist">§9 Allowlist</label><input id="new-allowlist" className="input hex-input" value={form.allowlist} onChange={e=>set("allowlist",e.target.value)} placeholder="0x…, 0x…"/><p className="hint">When enabled, agents can pay only listed addresses.</p></div><div className="field"><label className="field-label" htmlFor="new-denylist">§10 Denylist</label><input id="new-denylist" className="input hex-input" value={form.denylist} onChange={e=>set("denylist",e.target.value)} placeholder="0x…, 0x…"/><p className="hint">Separate addresses with commas.</p></div></div>
+    </fieldset>
+    <fieldset className="form-section"><legend className="h3">Token</legend><div className="field"><label className="field-label" htmlFor="new-token">The mandate holds and pays in</label><select id="new-token" className="select" value={form.token} onChange={e=>set("token",e.target.value)}>{net.tokens.EXTRA && <option value={net.tokens.EXTRA.address}>{net.tokens.EXTRA.symbol} (configured token)</option>}<option value={net.tokens.USDT}>USDT</option><option value={net.tokens.USDC_E}>USDC.e</option></select></div>
       {net.extraTokenError && <p className="error-text">Extra token configuration: {net.extraTokenError}</p>}
-      {isExtra && net.tokens.EXTRA && <div className="hint"><p>Configured token on chain {net.chainId}: <span className="hex">{net.tokens.EXTRA.address}</span>. The label is supplied by the app operator, not verified; confirm the address and token behavior before funding.</p><p>{decimals.isError ? "Could not read token decimals. " : decimals.data === undefined ? "Checking token decimals… " : decimals.data === 6 ? "Token reports 6 decimals. " : `Token reports ${decimals.data} decimals; 6 required. `}{(decimals.isError || decimals.data !== 6) && <button type="button" className="underline" onClick={()=>void decimals.refetch()}>Retry</button>}</p></div>}
-
-      <label className="block">
-        <span className="text-sm text-gray-500">Agent address</span>
-        <input
-          type="text"
-          value={form.agent}
-          onChange={(e) => setForm({ ...form, agent: e.target.value })}
-          placeholder="0x..."
-          className="w-full mt-1 px-3 py-2 border rounded font-mono text-sm"
-        />
-      </label>
-
-      <label className="block">
-        <span className="text-sm text-gray-500">Allowlist (comma-separated)</span>
-        <input
-          type="text"
-          value={form.allowlist}
-          onChange={(e) => setForm({ ...form, allowlist: e.target.value })}
-          placeholder="0x..., 0x..."
-          className="w-full mt-1 px-3 py-2 border rounded font-mono text-sm"
-        />
-      </label>
-
-      <label className="block">
-        <span className="text-sm text-gray-500">Denylist (comma-separated)</span>
-        <input
-          type="text"
-          value={form.denylist}
-          onChange={(e) => setForm({ ...form, denylist: e.target.value })}
-          placeholder="0x..."
-          className="w-full mt-1 px-3 py-2 border rounded font-mono text-sm"
-        />
-      </label>
-
-      <button
-        type="submit"
-        disabled={isPending || isConfirming || checkingToken || !address || !extraReady}
-        className="px-4 py-2 bg-black text-white rounded hover:bg-gray-800 disabled:opacity-50"
-      >
-        {checkingToken ? "Checking token..." : isPending ? "Confirm in wallet..." : isConfirming ? "Confirming..." : "Create Mandate"}
-      </button>
-
-      {(formError || error) && <p className="error-text" role="alert">{formError || (error as any)?.shortMessage || error?.message}</p>}
-      {isSuccess && hash && (
-        <p className="text-sm text-green-600">
-          Created{createdId !== undefined && <> mandate #{createdId.toString()}. {onCreated && <button type="button" className="underline" onClick={() => onCreated(createdId)}>Fund mandate</button>} · <Link href={pathOn(net, `/m/${createdId}`)} className="underline">Public page</Link></>}. {" "}
-          <a
-            href={`${net.explorerUrl}/tx/${hash}`}
-            target="_blank"
-            rel="noopener"
-            className="underline"
-          >
-            View tx
-          </a>
-        </p>
-      )}
-    </form><aside className="draft" aria-label="How the mandate will read"><h2 className="h3">How the mandate will read</h2><p className="hint">Preview only; validate all fields before creating.</p>{draft ? <Statute law={draft} compact /> : <p className="error-text">Complete valid rule values to preview.</p>}</aside></div>
-  );
+      {isExtra && net.tokens.EXTRA && <div className="hint"><p>Configured token on chain {net.chainId}: <span className="hex">{net.tokens.EXTRA.address}</span>. The label is supplied by the app operator, not verified; confirm the address and token behavior before funding.</p><p>{decimals.isError ? "Could not read token decimals. " : decimals.data === undefined ? "Checking token decimals… " : decimals.data === 6 ? "Token reports 6 decimals. " : `Token reports ${decimals.data} decimals; 6 required. `}{(decimals.isError || decimals.data !== 6) && <button type="button" className="link-button" onClick={()=>void decimals.refetch()}>Retry</button>}</p></div>}
+    </fieldset>
+    <div className="actions"><button type="submit" disabled={busy||!address||!extraReady} className="btn">{checkingToken?"Checking token…":isPending?"Confirm in your wallet…":isConfirming?"Waiting for the transaction…":"Create the mandate"}</button></div>
+    {(formError || error) && <p className="notice is-refuse" role="alert">{formError || (error as any)?.shortMessage || error?.message}</p>}
+    {isSuccess && hash && <div className="notice is-allow" role="status"><p>{createdId!==undefined?`Mandate ${createdId} created.`:"Transaction confirmed; creation event not verified."}</p><p className="actions">{createdId!==undefined && onCreated && <button type="button" className="link-button" onClick={()=>onCreated(createdId)}>Fund it</button>}{createdId!==undefined && <Link href={pathOn(net,`/m/${createdId}`)}>Public page</Link>}<a href={`${net.explorerUrl}/tx/${hash}`} target="_blank" rel="noopener noreferrer">Transaction</a></p></div>}
+  </form><aside className="draft" aria-label="How the mandate will read"><h2 className="h3">How the mandate will read</h2><p className="hint">Preview only; sub-caps, budgets and check-ins are set after creation.</p>{draft?<Statute law={draft} compact/>:<p className="error-text">{parsedDraft.errors[0] ?? "Complete valid rules to preview."}</p>}</aside></div>;
 }
