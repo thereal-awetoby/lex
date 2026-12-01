@@ -10,21 +10,21 @@
 
 ## Required links and evidence
 
-- App URL: **pending deployment**
+- App URL: https://lex-two-zeta.vercel.app/testnet — **testnet currently unconfigured**; configure and recheck before submission.
 - Demo video (2–4 minutes): **not recorded**; see [the recording plan](DEMO.md#5-three-minute-recording-plan-not-yet-recorded).
 - Screenshots: **not captured**.
 - Source: https://github.com/thereal-awetoby/lex
-- Factory, Mandate, verified source and transaction links: **pending mainnet deployment and verification**; see [mainnet proofs](MAINNET_PROOFS.md).
-- ALLOW, REFUSE, exception/escrow, and receipt links: **pending a live proof run**; see [receipts](RECEIPTS.md).
+- Testnet factory and Mandate: [reported deployment](TESTNET_PROOFS.md#network-and-deployment). The explorer API currently reports both addresses unverified, contrary to the supplied factory verification claim. Mainnet deployment and verification remain **pending**; see [mainnet proofs](MAINNET_PROOFS.md).
+- Testnet: [reported ALLOW, REFUSE, exception and escrow results](TESTNET_PROOFS.md#results); selected logs checked, remaining outcomes require independent verification. The explorer timestamp conflicts with the session date, and hosted receipt pages are currently unconfigured. Mainnet evidence remains **pending**.
 
 ## Judge path once live
 
-1. Open the app and the public mandate link; inspect the configured caps.
-2. Open an ALLOW receipt and its explorer transaction.
-3. Open a REFUSE receipt, compare its reason with the rules, and review an exception or escrow transaction.
+1. Once configured, open [testnet mandate 1](https://lex-two-zeta.vercel.app/testnet/m/1) and inspect the caps.
+2. Open ALLOW receipt 1 and its explorer transaction.
+3. Open REFUSE receipt 2, compare its reason with the rules, and review exception receipt 14 or escrow receipt 6.
 
 Do not insert local Anvil transactions into these fields or claim them as mainnet evidence. Live HSP merchant QA calls and live QA cart issuance remain pending IP allowlisting and are outside this run's scope. The contracts have not been represented as audited.
 
 ## Social copy (draft; publish after live evidence exists)
 
-Lex gives AI agents a bounded way to spend on HashKey Chain: owner-defined mandates, on-chain decisions, and receipts for both allowed and refused payments. Explore the demo and verified transactions: [add live link after deployment].
+Lex gives AI agents a bounded way to spend on HashKey Chain: owner-defined mandates, on-chain decisions, and receipts for both allowed and refused payments. [Add the hosted demo link after configuration and evidence checks.]

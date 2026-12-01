@@ -10,15 +10,16 @@ Payments settle through ERC-20 transfers. The SDK also checks HSP (HashKey Settl
 
 ## Deployment status and three-minute judge path
 
-No mainnet deployment or verified source has been recorded yet. The app URL, contract address and transaction links remain pending; [mainnet proofs](docs/MAINNET_PROOFS.md) contains the procedure and current status. Do not treat local Anvil results as live evidence.
+A testnet deployment and proof run were supplied for HashKey Chain testnet (chain 133), with Mandate [`0xFB98Fc7086780fe5D4Fdc56dD35c7fBF2e56d162`](https://testnet-explorer.hskchain.net/address/0xFB98Fc7086780fe5D4Fdc56dD35c7fBF2e56d162). Selected explorer transaction logs match the supplied record; see [testnet proofs](docs/TESTNET_PROOFS.md) for the complete reported run, verification limitations and a timestamp discrepancy. The explorer currently reports both the factory and Mandate as unverified.
 
-Once a deployment and demo mandate are configured:
+The intended [hosted testnet demo](https://lex-two-zeta.vercel.app/testnet) currently reports that testnet is not configured. Configure the app before relying on the mandate or receipt pages. No mainnet deployment or proof has been recorded; see [mainnet proofs](docs/MAINNET_PROOFS.md). Do not treat local Anvil results as live evidence.
 
-1. Open the app's demo mandate link (no wallet required) and review its numbered rules and activity.
-2. Open a refused decision and inspect its reason, section and explorer transaction. The seal is decorative and derived from its rules hash.
-3. On the public mandate page, use the payment checker to test an amount over its cap without sending a transaction.
-4. Review the [proof run](docs/MAINNET_PROOFS.md#results) for live receipts and transactions once recorded.
-5. With a wallet on HashKey Chain, create and fund a mandate at `/console`, then configure limits in the owner console.
+Once the hosted demo is configured:
+
+1. Open [demo mandate 1](https://lex-two-zeta.vercel.app/testnet/m/1) (no wallet required) and review its rules and activity.
+2. Open [receipt 2](https://lex-two-zeta.vercel.app/testnet/r/2), compare its reason and section with the mandate, and inspect its explorer transaction. The seal is decorative and derived from the receipt's policy hash.
+3. Use the payment checker to test an amount without sending a transaction, then compare with the [reported testnet proof run](docs/TESTNET_PROOFS.md#results).
+4. With a testnet wallet, create a mandate at `/testnet/console`. Funding requires a 6-decimal token; the reported tUSD is a publicly mintable mock with no real value.
 
 ## How enforcement works
 
@@ -104,7 +105,7 @@ sdk/         TypeScript SDK (viem): Lex client and HSP helpers
 mcp/         MCP server for agents to check payments, spend, request exceptions and use escrow
 app/         Next.js owner console, public pages and intent relayer
 scripts/     agent payment command and proof exercise
-docs/        threat model, HSP, SDK, receipts, demo, mainnet proofs
+docs/        threat model, HSP, SDK, receipts, demo, mainnet and testnet proofs
 ```
 
 MCP tools: `get_mandate`, `can_pay`, `can_agent_spend`, `heartbeat`, `pay`, `pay_via_relayer`, `pay_hsp_cart`, `request_exception`, `execute_exception`, `pay_escrow`, `attest_escrow`, `release_escrow`, `get_receipt`, `list_receipts`, `get_exception`, `get_escrow`.
@@ -119,7 +120,7 @@ MCP tools: `get_mandate`, `can_pay`, `can_agent_spend`, `heartbeat`, `pay`, `pay
 | USDC.e / USDC | `0x054ed45810DbBAb8B27668922D110669c9D88D0a` | `0x8FE3cB719Ee4410E236Cd6b72ab1fCDC06eF53c6` |
 | USDT | `0xf1b50ed67a9e2cc94ad3c477779e2d4cbfff9029` | `0x372325443233fEbaC1F6998aC750276468c83CC6` |
 
-[docs/MAINNET_PROOFS.md](docs/MAINNET_PROOFS.md) describes how to generate proofs; its deployment and transaction tables have not been filled in. The [submission draft](docs/SUBMISSION.md) and [three-minute recording plan](docs/DEMO.md#5-three-minute-recording-plan-not-yet-recorded) identify the remaining live evidence.
+[docs/MAINNET_PROOFS.md](docs/MAINNET_PROOFS.md) describes how to generate proofs; its deployment and transaction tables have not been filled in. The [reported testnet run](docs/TESTNET_PROOFS.md), [submission draft](docs/SUBMISSION.md) and [three-minute recording plan](docs/DEMO.md#5-three-minute-recording-plan-not-yet-recorded) identify evidence and remaining work.
 
 ## Run it
 
@@ -189,6 +190,7 @@ Set `NEXT_PUBLIC_MANDATE_ADDRESS` and `NEXT_PUBLIC_DEPLOY_BLOCK` for mainnet, an
 - [Receipts](docs/RECEIPTS.md)
 - [Demo](docs/DEMO.md)
 - [Mainnet proofs](docs/MAINNET_PROOFS.md)
+- [Testnet proofs](docs/TESTNET_PROOFS.md)
 
 ## License
 

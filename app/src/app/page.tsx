@@ -119,11 +119,11 @@ export default function Home() {
               Contract on the explorer
             </a>
             <a
-              href={`${SOURCE_URL}/blob/main/docs/MAINNET_PROOFS.md`}
+              href={`${SOURCE_URL}/blob/main/docs/${net.key === "testnet" ? "TESTNET" : "MAINNET"}_PROOFS.md`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              Mainnet proof status
+              {net.key === "testnet" ? "Testnet proof status" : "Mainnet proof status"}
             </a>
           </p>
         </section>
