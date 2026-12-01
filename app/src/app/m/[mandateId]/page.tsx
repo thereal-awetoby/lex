@@ -99,7 +99,7 @@ export default function MandatePublicPage() {
           </figcaption>
         </figure>
       </header>
-      <PendingChange id={id} current={rules}/>
+      <PendingChange id={id} current={rules} symbol={symbol}/>
       <section className="section">
         <div className="section-head">
           <h2 className="h2">The rules</h2>
@@ -134,7 +134,7 @@ export default function MandatePublicPage() {
         <div className="section-head">
           <h2 className="h2">Agents and budgets</h2>
         </div>
-        <LimitsSummary mandateId={id} />
+        <LimitsSummary mandateId={id} symbol={symbol} />
       </section>
       <section className="section">
         <div className="section-head">

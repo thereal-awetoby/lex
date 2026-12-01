@@ -46,8 +46,12 @@ test("unavailable lists are not reported as empty or disabled", () => {
 test("governed exceptions show threshold and delay as alternatives", () => {
   assert.match(
     CLAUSES[13].text(context),
-    /2 approval\(s\) or one approval plus 1 hour/,
+    /2 approvals or one approval plus 1 hour/,
   );
   assert.match(CLAUSES[15].text(context), /executed after/);
   assert.equal(fmtAmount(123456789n), "123.456789");
+});
+test("window and approval text describes the contract rather than a sliding window",()=>{
+ assert.match(CLAUSES[1].text(context), /24 hours window.*not a sliding total/);
+ assert.match(CLAUSES[13].text({...context,rules:{...rules,exceptionApprovalThreshold:1,exceptionTimeDelay:0n}}), /1 approval may execute/);
 });

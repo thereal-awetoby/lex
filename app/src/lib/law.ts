@@ -53,7 +53,7 @@ export const tokenSymbol = (
           : "tokens";
 const count = (n: bigint, unit: string) => `${n} ${unit}${n === 1n ? "" : "s"}`;
 const span = (s: bigint) =>
-  s % 86400n === 0n && s >= 86400n
+  s % 86400n === 0n && s >= 172800n
     ? count(s / 86400n, "day")
     : s % 3600n === 0n && s >= 3600n
       ? count(s / 3600n, "hour")
@@ -76,7 +76,7 @@ export const CLAUSES: Clause[] = [
     title: "Rolling window",
     text: ({ rules: r, symbol: s }) =>
       r.rollingWindowCap
-        ? `No more than ${amt(r.rollingWindowCap, s)} per ${windowOf(r)} window.`
+        ? `No more than ${amt(r.rollingWindowCap, s)} per ${windowOf(r)} window. The window resets after it expires; it is not a sliding total.`
         : "No rolling-window cap.",
   },
   {
@@ -191,7 +191,7 @@ export const CLAUSES: Clause[] = [
       const t = Number(r.exceptionApprovalThreshold),
         delay = r.exceptionTimeDelay;
       const paths = [
-        t > 0 ? `${t} approval(s)` : "",
+        t > 0 ? count(BigInt(t), "approval") : "",
         delay > 0n ? `one approval plus ${span(delay)}` : "",
       ].filter(Boolean);
       return `Governed: ${paths.length ? paths.join(" or ") : "owner approval"} may execute an eligible exception. Paused status, denylist, ceiling, agent binding, sub-cap, envelope, heartbeat and balance are rechecked.`;
