@@ -101,5 +101,6 @@ There is one `SpendDecision` per receipt. Filtering by `receiptId` finds the tra
 - App: `/r/:receiptId` for one receipt, `/m/:mandateId` for every decision of a mandate. No wallet needed.
 
 - Mainnet examples: [proof results](MAINNET_PROOFS.md#results) will contain links after a real mainnet run; none are recorded yet.
+- Testnet examples: the supplied [testnet results](TESTNET_PROOFS.md#results) list receipt IDs and explorer transactions, including refusal #2 and exception #14. The hosted receipt pages currently report testnet unconfigured; check the chain or explorer instead.
 
 Escrow-lock receipts record the decision and the escrow ID in `txRef`; the escrow's current status can subsequently be attested, released, or refunded. A status lookup failure must not be interpreted as locked. The receipt's policy hash is the hash at decision time. The linked mandate page describes current rules, not necessarily the historical rules behind the receipt; separately managed lists and controls are not captured by that hash.

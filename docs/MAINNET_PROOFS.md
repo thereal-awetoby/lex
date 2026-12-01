@@ -67,7 +67,7 @@ The script also supports testnet (chain 133), which defaults to testnet USDC, an
 
 ## Results
 
-*Paste the table printed by a mainnet run here. No mainnet proof has been recorded yet.*
+*Paste the table printed by a mainnet run here. No mainnet proof has been recorded yet.* A separate [reported testnet run](TESTNET_PROOFS.md) is not mainnet evidence.
 
 ## Verify
 
