@@ -175,3 +175,21 @@ for (const change of ["tab", "view", "account"] as const) {
     } finally { release(); }
   });
 }
+
+for (const width of [320, 768, 1440]) {
+  test(`brand mark loads without layout overflow at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:800});
+    await page.goto("/testnet");
+    const brand = page.locator("header .wordmark");
+    await expect(brand).toBeVisible();
+    await expect(brand).toHaveAccessibleName(/Lex/);
+    const mark = brand.locator("img");
+    await expect(mark).toHaveAttribute("alt", "");
+    await expect(mark).toHaveAttribute("src", "/brand/lex-mark.svg");
+    await expect.poll(() => mark.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const icon = await page.request.get("/icon.svg");
+    expect(icon.ok()).toBeTruthy();
+    expect(await icon.text()).toContain("M150 0 300 86");
+  });
+}

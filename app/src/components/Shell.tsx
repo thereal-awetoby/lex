@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { LIVE_NETWORKS, pathOn } from "@/config/contracts";
 import { useNetwork } from "@/hooks/useNetwork";
@@ -20,6 +21,7 @@ export function Shell({
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className={`site-header container${actions ? "" : " no-actions"}`}>
         <Link href={pathOn(net, "/")} className="wordmark">
+          <Image className="wordmark-mark" src="/brand/lex-mark.svg" alt="" width={26} height={35} priority />
           <span className="wordmark-name">Lex</span>
           <span className="wordmark-sub">Spending mandates for AI agents</span>
         </Link>
