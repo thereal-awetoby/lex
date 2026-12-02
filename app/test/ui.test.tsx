@@ -13,37 +13,34 @@ const sleep = (ms:number) => new Promise(resolve => setTimeout(resolve,ms));
 const button = (r:ReactTestRenderer, text:string) => r.root.findAllByType("button").find(b=>b.children.includes(text))!;
 const textOf = (node: any): string => typeof node === "string" ? node : (node.children ?? []).map(textOf).join("");
 
-test("simulator starts in view, yields to a new request, stops and can replay", async () => {
+test("walkthrough starts in view, pauses in place and can restart", async () => {
   const previousWindow = globalThis.window;
-  // With no IntersectionObserver the hook reveals the demo immediately.
   (globalThis as any).window = {matchMedia:()=>({matches:false})};
   let r!:ReactTestRenderer;
   try {
     await act(async()=> { r=create(<Simulator/>, {createNodeMock:()=>({})}); await sleep(600); });
-    assert.ok(button(r,"Stop walkthrough"));
-    await act(async()=>{ button(r,"1.50 data").props.onClick(); await sleep(300); });
-    assert.ok(button(r,"Replay walkthrough"));
-    // A second click replaces the first immediately; no stale action is queued.
-    await act(async()=>{ button(r,"0.10 to denylisted").props.onClick(); await sleep(300); });
-    const request=r.root.findByProps({className:"sim-request"});
-    assert.match(textOf(request), /0.10/);
-    await act(async()=>{ button(r,"Start over").props.onClick(); });
+    assert.ok(button(r,"Pause walkthrough"));
+    assert.match(textOf(r.root.findByProps({className:"sim-request"})), /1.50/);
+    await act(async()=>{button(r,"Pause walkthrough").props.onClick();});
+    assert.ok(button(r,"Resume walkthrough"));
+    const before = textOf(r.root.findByProps({className:"sim-verdict-area"}));
+    await act(async()=>{await sleep(1900);});
+    assert.equal(textOf(r.root.findByProps({className:"sim-verdict-area"})), before);
+    await act(async()=>{button(r,"Resume walkthrough").props.onClick();});
+    assert.ok(button(r,"Pause walkthrough"));
+    await act(async()=>{button(r,"Start over").props.onClick();});
+    assert.match(textOf(r.root.findByProps({className:"sim-request"})), /1.50/);
     assert.equal(r.root.findAllByProps({className:"sim-receipt"}).length,0);
-    assert.match(textOf(r.root.findByProps({className:"sim-request"})), /Choose a payment/);
-    await act(async()=>{ button(r,"Replay walkthrough").props.onClick(); });
-    assert.ok(button(r,"Stop walkthrough"));
-    await act(async()=>{ button(r,"Stop walkthrough").props.onClick(); });
-    assert.ok(button(r,"Replay walkthrough"));
   } finally { if(r) act(()=>r.unmount()); (globalThis as any).window=previousWindow; }
 });
 
-test("reduced motion prevents automatic playback", async()=>{
+test("reduced motion prevents automatic playback but allows a timed walkthrough", async()=>{
  const previousWindow=globalThis.window; (globalThis as any).window={matchMedia:()=>({matches:true})};
  let r!:ReactTestRenderer;
- try { await act(async()=>{r=create(<Simulator/>,{createNodeMock:()=>({})}); await sleep(650);}); assert.ok(button(r,"Replay walkthrough")); assert.equal(r.root.findAllByProps({className:"sim-receipt"}).length,0);
- await act(async()=>{button(r,"Replay walkthrough").props.onClick(); await sleep(100);});
- assert.equal(r.root.findAllByProps({className:"sim-receipt"}).length,3);
- assert.ok(button(r,"Replay walkthrough")); }
+ try { await act(async()=>{r=create(<Simulator/>,{createNodeMock:()=>({})}); await sleep(650);}); assert.ok(button(r,"Play walkthrough")); assert.equal(r.root.findAllByProps({className:"sim-receipt"}).length,0);
+ await act(async()=>{button(r,"Play walkthrough").props.onClick(); await sleep(100);});
+ assert.ok(button(r,"Pause walkthrough"));
+ assert.equal(r.root.findAllByProps({className:"sim-receipt"}).length,0); }
  finally {if(r) act(()=>r.unmount()); (globalThis as any).window=previousWindow;}
 });
 
@@ -66,7 +63,7 @@ test("duration unit changes preserve exact seconds",()=>{
 });
 
 
-test("automatic walkthrough stops offscreen and resumes only until the visitor takes control", async()=>{
+test("automatic walkthrough pauses offscreen and respects an explicit pause", async()=>{
  const oldWindow=globalThis.window, oldObserver=globalThis.IntersectionObserver;
  const observers:Record<string,(entries:unknown[])=>void>={};
  (globalThis as any).window={matchMedia:()=>({matches:false})};
@@ -80,13 +77,14 @@ test("automatic walkthrough stops offscreen and resumes only until the visitor t
  try {
   await act(async()=>{r=create(<Simulator/>,{createNodeMock:element=>({name:element.props.className})});});
   await act(async()=>{observers["sim"]([{isIntersecting:true}]); observers["sim-head"]([{isIntersecting:true, intersectionRatio:1}]); await sleep(600);});
-  assert.ok(button(r,"Stop walkthrough"));
+  assert.ok(button(r,"Pause walkthrough"));
   await act(async()=>{observers["sim"]([{isIntersecting:false}]);});
-  assert.ok(button(r,"Replay walkthrough"));
-  await act(async()=>{observers["sim"]([{isIntersecting:true}]); await sleep(600);});
-  assert.ok(button(r,"Stop walkthrough"));
-  await act(async()=>{button(r,"0.20 data").props.onClick(); observers["sim"]([{isIntersecting:false}]); observers["sim"]([{isIntersecting:true}]); await sleep(600);});
-  assert.ok(button(r,"Replay walkthrough"));
+  const before=textOf(r.root.findByProps({className:"sim-verdict-area"}));
+  await act(async()=>{await sleep(1900);});
+  assert.equal(textOf(r.root.findByProps({className:"sim-verdict-area"})),before);
+  await act(async()=>{observers["sim"]([{isIntersecting:true}]); button(r,"Pause walkthrough").props.onClick();});
+  await act(async()=>{observers["sim"]([{isIntersecting:false}]); observers["sim"]([{isIntersecting:true}]); await sleep(600);});
+  assert.ok(button(r,"Resume walkthrough"));
  } finally {if(r) act(()=>r.unmount()); (globalThis as any).window=oldWindow; (globalThis as any).IntersectionObserver=oldObserver;}
 });
 
