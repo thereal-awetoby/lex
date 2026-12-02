@@ -32,6 +32,12 @@ test("network must be selected, never inferred from the RPC", () => {
   assert.equal(resolveNetwork("31337","http://localhost:8545").chainId,31337);
   assert.throws(()=>resolveNetwork("invalid","http://localhost:8545"));
 });
+test("Sepolia uses ETH, its own RPC and explorer", () => {
+  const network = resolveNetwork("11155111");
+  assert.equal(network.currency.symbol,"ETH"); assert.match(network.explorer ?? "", /sepolia\.etherscan\.io/);
+  assert.equal(resolveNetwork("11155111","https://rpc.example").rpc,"https://rpc.example");
+  assert.equal(resolveNetwork("177").currency.symbol,"HSK");
+});
 test("verified transaction must match the contract, request and actual decision", () => {
   assert.equal(decisionFromTransaction(tx([event(0)]),hash,contract,input).decision,0);
   assert.equal(decisionFromTransaction(tx([event(1)]),hash,contract,input).decision,1);

@@ -45,6 +45,7 @@ jobs:
       - run: npm ci && npm run build:sdk
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -w app
+      - run: npx playwright test --config app/playwright.sepolia.config.ts
 
   app:
     runs-on: ubuntu-latest

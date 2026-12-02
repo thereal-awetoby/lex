@@ -68,10 +68,10 @@ export const SIM_WALKTHROUGH: {
   model: SimModel;
 }[] = [
   { rule: 1, context: "A single payment exceeds the per-payment limit.", payment: { amount: 150, category: "data" }, model: INITIAL_SIM },
-  { rule: 2, context: "Earlier simulated payments used 4.80 USDT of this window.", payment: { amount: 40, category: "data" }, model: { ...INITIAL_SIM, spent: 480 } },
+  { rule: 2, context: "Earlier simulated payments used 4.80 {unit} of this window.", payment: { amount: 40, category: "data" }, model: { ...INITIAL_SIM, spent: 480 } },
   { rule: 5, context: "The absolute ceiling applies even when exceptions are available.", payment: { amount: 300, category: "data" }, model: INITIAL_SIM },
   { rule: 10, context: "This recipient is on the denylist.", payment: { amount: 10, category: "data", denied: true }, model: INITIAL_SIM },
-  { rule: 12, context: "Earlier simulated compute payments used 0.40 USDT of the category limit.", payment: { amount: 20, category: "compute" }, model: { ...INITIAL_SIM, spent: 40, envelope: 40 } },
+  { rule: 12, context: "Earlier simulated compute payments used 0.40 {unit} of the category limit.", payment: { amount: 20, category: "compute" }, model: { ...INITIAL_SIM, spent: 40, envelope: 40 } },
   { rule: 13, context: "Two hours have passed since the agent last checked in.", payment: { amount: 20, category: "data" }, model: { ...INITIAL_SIM, now: INITIAL_SIM.lastHeartbeat + 7200 } },
   { rule: 13, context: "The agent checks in. This payment now meets all the example rules.", payment: { amount: 20, category: "data" }, model: { ...INITIAL_SIM, now: INITIAL_SIM.lastHeartbeat + 7200, lastHeartbeat: INITIAL_SIM.lastHeartbeat + 7200 } },
 ];

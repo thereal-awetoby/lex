@@ -1,5 +1,5 @@
 import { getAddress, isAddress, keccak256, maxUint256, parseEventLogs, parseUnits, stringToHex, zeroAddress, type Address, type Hex, type TransactionReceipt } from "viem";
-import { HSK_MAINNET, HSK_TESTNET, MANDATE_ABI, encodeCategory } from "../sdk/src/index.ts";
+import { ETH_SEPOLIA, HSK_MAINNET, HSK_TESTNET, MANDATE_ABI, encodeCategory } from "../sdk/src/index.ts";
 
 export const ZERO32 = `0x${"00".repeat(32)}` as Hex;
 export interface PaymentInput { mandateId: bigint; counterparty: Address; amount: bigint; category: Hex; ref: Hex }
@@ -29,9 +29,9 @@ export function resolveNetwork(chainIdValue?: string, rpcValue?: string) {
   const raw = chainIdValue || "177";
   if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) <= 0) throw new Error("HSK_CHAIN_ID must be a positive chain id.");
   const chainId = Number(raw);
-  const network = chainId === 177 ? HSK_MAINNET : chainId === 133 ? HSK_TESTNET : undefined;
+  const network = chainId === 177 ? HSK_MAINNET : chainId === 133 ? HSK_TESTNET : chainId === ETH_SEPOLIA.id ? ETH_SEPOLIA : undefined;
   if (!network && !rpcValue) throw new Error("Set HSK_RPC_URL explicitly for non-HashKey chains.");
-  return {chainId, rpc: rpcValue || network!.rpcUrl, explorer: network?.explorerUrl};
+  return {chainId, rpc: rpcValue || network!.rpcUrl, explorer: network?.explorerUrl, currency: chainId === ETH_SEPOLIA.id ? {name:"Ether",symbol:"ETH",decimals:18} as const : {name:"HSK",symbol:"HSK",decimals:18} as const};
 }
 
 /** Only accept a unique decision emitted by the expected contract for this exact request. */

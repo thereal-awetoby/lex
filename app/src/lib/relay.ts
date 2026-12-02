@@ -6,8 +6,8 @@ import type { Network } from "@/config/contracts";
 
 export function relayHandlers(net: Network) {
 const CHAIN_ID = net.chainId, RPC_URL = net.rpcUrl, CONTRACTS = {mandate: net.mandate};
-const key = (net.key === "testnet" ? process.env.TESTNET_RELAYER_PRIVATE_KEY || (process.env.NEXT_PUBLIC_CHAIN_ID === "133" ? process.env.RELAYER_PRIVATE_KEY : undefined) : process.env.RELAYER_PRIVATE_KEY) as Hex | undefined;
-const allowed = ((net.key === "testnet" ? process.env.TESTNET_RELAY_MANDATE_IDS ?? (process.env.NEXT_PUBLIC_CHAIN_ID === "133" ? process.env.RELAY_MANDATE_IDS : undefined) : process.env.RELAY_MANDATE_IDS) || "").split(",").map((s) => s.trim()).filter(Boolean);
+const key = (net.key === "testnet" ? process.env.TESTNET_RELAYER_PRIVATE_KEY || (process.env.NEXT_PUBLIC_CHAIN_ID === "133" ? process.env.RELAYER_PRIVATE_KEY : undefined) : net.key === "sepolia" ? process.env.SEPOLIA_RELAYER_PRIVATE_KEY : process.env.RELAYER_PRIVATE_KEY) as Hex | undefined;
+const allowed = ((net.key === "testnet" ? process.env.TESTNET_RELAY_MANDATE_IDS ?? (process.env.NEXT_PUBLIC_CHAIN_ID === "133" ? process.env.RELAY_MANDATE_IDS : undefined) : net.key === "sepolia" ? process.env.SEPOLIA_RELAY_MANDATE_IDS : process.env.RELAY_MANDATE_IDS) || "").split(",").map((s) => s.trim()).filter(Boolean);
 const chain: Chain = net.chain;
 const json = (body: unknown, status = 200) => NextResponse.json(body, {status});
 const configValid = () => {

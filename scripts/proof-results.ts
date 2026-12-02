@@ -7,12 +7,22 @@ export interface PreparedProofFile {
   original: string;
 }
 
+// https://github.com/eth-clients/sepolia lists the canonical genesis hash.
+export const SEPOLIA_GENESIS_HASH = "0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9";
+export function isSepoliaGenesis(hash: string | undefined): boolean {
+  return hash?.toLowerCase() === SEPOLIA_GENESIS_HASH;
+}
+
 /** Validate before starting a run that will send transactions. */
-export function prepareProofFile(file: string, chainId: number): PreparedProofFile {
+export function prepareProofFile(file: string, chainId: number, genesisHash?: string): PreparedProofFile {
   const path = realpathSync(file);
   if (basename(path).toLowerCase() === "mainnet_proofs.md" && chainId !== 177) {
     throw new Error("Only a chain 177 run may update MAINNET_PROOFS.md; use a separate file for test runs");
   }
+  const reserved: Record<string, number> = {"testnet_proofs.md":133, "sepolia_proofs.md":11155111};
+  const expected = reserved[basename(path).toLowerCase()];
+  if (expected !== undefined && chainId !== expected) throw new Error(`Only chain ${expected} may update ${basename(path)}; use a separate file for other runs`);
+  if (expected === 11155111 && !isSepoliaGenesis(genesisHash)) throw new Error("Sepolia proof document requires the canonical Sepolia genesis hash; check the RPC");
   const original = readFileSync(path, "utf8");
   replaceResults(original, "validation"); // Check the section exists and is unambiguous.
   return { path, original };

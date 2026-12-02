@@ -28,7 +28,7 @@ const TRUSTED_HSP_SIGNERS = (process.env.LEX_HSP_MERCHANT_SIGNERS || process.env
 const ZERO32 = "0x0000000000000000000000000000000000000000000000000000000000000000";
 
 const lex = new Lex({ mandateAddress: MANDATE_ADDRESS, rpcUrl: RPC_URL, chain: {
-  id: chainId, name: network.name, nativeCurrency: {name: "HSK", symbol: "HSK", decimals: 18},
+  id: chainId, name: network.name, nativeCurrency: network.currency,
   rpcUrls: {default: {http: [RPC_URL]}},
 } });
 

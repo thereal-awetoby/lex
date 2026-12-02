@@ -1,8 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getAddress } from "viem";
-import { HSK_MAINNET, HSK_TESTNET } from "../../sdk/src/constants.ts";
+import { ETH_SEPOLIA, HSK_MAINNET, HSK_TESTNET } from "../../sdk/src/constants.ts";
 import { resolveProofToken } from "../proof-token.ts";
+
+test("Sepolia proof token defaults to Circle USDC", () => {
+  assert.equal(resolveProofToken(11155111), getAddress(ETH_SEPOLIA.tokens.USDC));
+  assert.equal(resolveProofToken(11155111), "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238");
+});
 
 test("proof token defaults to mainnet USDT and testnet USDC", () => {
   assert.equal(resolveProofToken(177), getAddress(HSK_MAINNET.tokens.USDT));

@@ -1,15 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import { prefersReducedMotion, useInView } from "@/hooks/useInView";
-const LINES = [
-  { who: "agent", text: "can_agent_spend  1.50 USDT to 0x2b9C…5B7c, data" },
+import { useExampleUnit } from "@/hooks/useNetwork";
+const linesFor = (unit: string) => [
+  { who: "agent", text: `can_agent_spend  1.50 ${unit} to 0x2b9C…5B7c, data` },
   { who: "lex", text: "ok: false, reason: OVER_TX_CAP", tone: "is-refuse" },
-  { who: "agent", text: "pay  0.50 USDT to 0x2b9C…5B7c, compute" },
+  { who: "agent", text: `pay  0.50 ${unit} to 0x2b9C…5B7c, compute` },
   { who: "lex", text: "decision: ALLOW, paid: true", tone: "is-allow" },
-  { who: "agent", text: "pay_via_relayer  0.20 USDT to 0x2b9C…5B7c, data" },
+  { who: "agent", text: `pay_via_relayer  0.20 ${unit} to 0x2b9C…5B7c, data` },
   { who: "lex", text: "paid: true, decision: ALLOW", tone: "is-allow" },
 ];
-const TOTAL = LINES.reduce((n, l) => n + l.text.length, 0);
+
 const FEATURES = [
   {
     title: "Tools over MCP",
@@ -29,6 +30,9 @@ const FEATURES = [
   },
 ];
 export function AgentSession() {
+  const unit = useExampleUnit();
+  const LINES = linesFor(unit);
+  const TOTAL = LINES.reduce((n, l) => n + l.text.length, 0);
   const { ref, inView } = useInView<HTMLDivElement>(0),
     [shown, setShown] = useState(0);
   useEffect(() => {
@@ -46,7 +50,7 @@ export function AgentSession() {
       24,
     );
     return () => clearInterval(t);
-  }, [inView]);
+  }, [inView, TOTAL]);
   let left = shown;
   return (
     <section className="section agents" aria-labelledby="agents-title">
