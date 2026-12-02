@@ -12,6 +12,7 @@ for (const width of [320, 375, 768, 1440]) {
     await page.locator(".sim-head").scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", {name: "Pause walkthrough"})).toBeVisible();
     const board = page.locator(".sim");
+    if (width <= 640) await board.getByRole("button", {name: /Example mandate/}).click();
     await expect(board.getByText("Rule 10", {exact:true})).toBeVisible();
     await expect(board).not.toContainText("§");
     const layout = await board.locator(".sim-clause").nth(3).evaluate(row => {
@@ -42,6 +43,59 @@ for (const width of [320, 375, 768, 1440]) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const width of [320, 375, 390, 640]) {
+  test(`mobile navigation and compact simulation work at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.goto("/testnet");
+    const menu = page.locator(".menu-button");
+    const nav = page.getByRole("navigation", {name:"Main"});
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await expect(nav).toBeHidden();
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(nav.getByRole("link", {name:"Console"})).toBeVisible();
+    await expect(nav.getByRole("link", {name:"Source"})).toBeVisible();
+    await nav.getByRole("link", {name:"Console"}).focus();
+    await page.keyboard.press("Escape");
+    await expect(nav).toBeHidden();
+    await expect(menu).toBeFocused();
+    const board = page.locator(".sim");
+    await board.locator(".sim-head").scrollIntoViewIfNeeded();
+    await expect(board.getByRole("button", {name:"Pause walkthrough"})).toBeVisible();
+    await expect(board.locator(".sim-mobile-focus")).toContainText("Rule 1");
+    const rules = board.getByRole("button", {name:/Example mandate/});
+    const receipts = board.getByRole("button", {name:/Simulated receipts/});
+    await expect(rules).toHaveAttribute("aria-expanded", "false");
+    await expect(board.locator("#sim-rule-list")).toBeHidden();
+    await rules.click();
+    await expect(board.getByText("Rule 10", {exact:true})).toBeVisible();
+    await rules.click();
+    await expect(board.locator("#sim-rule-list")).toBeHidden();
+    await receipts.click();
+    await expect(board.locator("#sim-receipt-content")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test("mobile walkthrough follows the active example without opening the full rule list", async ({page}) => {
+  test.setTimeout(30000);
+  await page.setViewportSize({width:390, height:844});
+  await page.goto("/testnet");
+  const board = page.locator(".sim");
+  await board.locator(".sim-head").scrollIntoViewIfNeeded();
+  await expect(board.locator(".sim-verdict")).toHaveText("Refused", {timeout:10000});
+  await expect(board.locator(".sim-mobile-focus")).toContainText("No more than 1.00 USDT");
+  await expect(board.locator(".sim-mobile-focus")).toContainText("Rule 2", {timeout:12000});
+  await expect(board.locator(".sim-mobile-focus")).toContainText("5.00 USDT");
+  await expect(board.locator(".sim-verdict")).toHaveText("Refused", {timeout:10000});
+  await expect(board.locator(".sim-cite")).toContainText("Rule 2");
+  await board.getByRole("button", {name:"Pause walkthrough"}).click();
+  await board.getByRole("button", {name:/Simulated receipts/}).click();
+  await expect(board.locator(".sim-receipt")).toHaveCount(2);
+  const {violations} = await new AxeBuilder({page}).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(violations).toEqual([]);
+});
 
 test("the automatic walkthrough waits until its header is visible", async ({page}) => {
   await page.setViewportSize({width: 375, height: 500});

@@ -31,6 +31,8 @@ export function Simulator() {
   const [phase, setPhase] = useState(-1);
   const [playback, setPlayback] = useState<"waiting" | "playing" | "paused">("waiting");
   const [visible, setVisible] = useState(true);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [receiptsOpen, setReceiptsOpen] = useState(false);
   const board = useRef<HTMLElement>(null);
   const interacted = useRef(false);
   const { ref, inView } = useInView<HTMLDivElement>(0.6);
@@ -79,6 +81,7 @@ export function Simulator() {
     setPhase(-1);
     setPlayback("playing");
   };
+  const featuredRule = clauses.find(c => c.n === scene.rule)!;
   const completed = shown ? sceneIndex + (phase === SIM_ORDER.length ? 1 : 0) : 0;
   const recent = SIM_WALKTHROUGH.slice(Math.max(0, completed - 3), completed).map((item, i) => ({ item, seq: Math.max(0, completed - 3) + i + 1, result: outcome(item) })).reverse();
   return (
@@ -113,10 +116,17 @@ export function Simulator() {
               <p className="sim-cite">{result ? <>Rule {result.section}: {reason(result.code).text}. <span className="code">{reason(result.code).code}</span></> : "Within the example rules. A simulated receipt is recorded."}</p>
             </>)}
           </div>
+          {shown && <div className={`sim-mobile-focus${phase === SIM_ORDER.length && result ? " is-refuse" : ""}`}>
+            <span className="sim-mobile-focus-label">Rule {featuredRule.n}</span>
+            <p>{featuredRule.text}</p>
+          </div>}
         </div>
-        <div className="sim-col sim-rules">
-          <p className="sim-col-title">The example mandate</p>
-          <ol className="sim-clauses">
+        <div className={`sim-col sim-rules${rulesOpen ? " is-expanded" : ""}`}>
+          <p className="sim-col-title sim-desktop-title">The example mandate</p>
+          <button className="sim-disclosure" type="button" aria-expanded={rulesOpen} aria-controls="sim-rule-list" onClick={() => setRulesOpen(open => !open)}>
+            <span>Example mandate <span className="sim-disclosure-count">6 rules</span></span><span aria-hidden="true">{rulesOpen ? "−" : "+"}</span>
+          </button>
+          <ol id="sim-rule-list" className="sim-clauses">
             {clauses.map((c) => {
               const index = SIM_ORDER.indexOf(c.n as typeof SIM_ORDER[number]);
               const failed = result?.section === c.n && phase === SIM_ORDER.length;
@@ -135,8 +145,12 @@ export function Simulator() {
             })}
           </ol>
         </div>
-        <div className="sim-col sim-receipts">
-          <p className="sim-col-title">Simulated receipts</p>
+        <div className={`sim-col sim-receipts${receiptsOpen ? " is-expanded" : ""}`}>
+          <p className="sim-col-title sim-desktop-title">Simulated receipts</p>
+          <button className="sim-disclosure" type="button" aria-expanded={receiptsOpen} aria-controls="sim-receipt-content" onClick={() => setReceiptsOpen(open => !open)}>
+            <span>Simulated receipts <span className="sim-disclosure-count">{recent.length ? `${recent.length} recent` : "None yet"}</span></span><span aria-hidden="true">{receiptsOpen ? "−" : "+"}</span>
+          </button>
+          <div id="sim-receipt-content" className="sim-receipt-content">
           {!recent.length ? <p className="small muted">Decisions appear here.</p> : <ol className="sim-receipt-list">
             {recent.map(({item, seq, result: decision}) => <li className="sim-receipt" key={seq}>
               <span className="sim-receipt-n">{seq}</span>
@@ -147,6 +161,7 @@ export function Simulator() {
               </div>
             </li>)}
           </ol>}
+          </div>
         </div>
       </div>
       <p className="sim-footer">Each example starts with its own simulated history. The agent is bound and funded; checks follow the contract’s priority order.</p>

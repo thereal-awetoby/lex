@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { LIVE_NETWORKS, pathOn } from "@/config/contracts";
 import { useNetwork } from "@/hooks/useNetwork";
 export function Shell({
@@ -14,18 +14,28 @@ export function Shell({
   actions?: ReactNode;
 }) {
   const net = useNetwork();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const demoId = net.demoMandateId?.toString();
   const switchTo = current === "console" ? "/console" : "/";
   return (
     <div className="shell">
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <header className={`site-header container${actions ? "" : " no-actions"}`}>
+      <header className={`site-header container${actions ? "" : " no-actions"}`} onKeyDown={event => {
+        if (event.key === "Escape" && menuOpen) { setMenuOpen(false); menuButton.current?.focus(); }
+      }}>
         <Link href={pathOn(net, "/")} className="wordmark">
           <Image className="wordmark-mark" src="/brand/lex-mark.svg" alt="" width={26} height={35} priority />
           <span className="wordmark-name">Lex</span>
           <span className="wordmark-sub">Spending mandates for AI agents</span>
         </Link>
-        <nav className="site-nav" aria-label="Main">
+        <div className="mobile-nav-toggle">
+          <span className="mobile-network">{net.label}</span>
+          <button ref={menuButton} type="button" className="menu-button" aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen(open => !open)}>
+            {menuOpen ? "Close" : "Menu"}<span aria-hidden="true" className="menu-icon">{menuOpen ? "×" : "☰"}</span>
+          </button>
+        </div>
+        <nav id="main-navigation" className={`site-nav${menuOpen ? " is-open" : ""}`} aria-label="Main" onClick={event => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
           {demoId && (
             <Link
               href={pathOn(net, `/m/${demoId}`)}
