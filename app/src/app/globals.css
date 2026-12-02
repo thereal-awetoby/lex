@@ -113,7 +113,7 @@ a:hover {
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: "brand nav actions";
   align-items: center;
-  gap: 14px 32px;
+  gap: 14px 24px;
   padding-top: 22px;
   padding-bottom: 22px;
 }
@@ -147,6 +147,7 @@ a:hover {
 }
 .site-nav a {
   color: var(--graphite);
+  white-space: nowrap;
 }
 .site-nav a:hover,
 .site-nav a[aria-current="page"] {
@@ -671,13 +672,31 @@ a:hover {
 .wallet-actions { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-top: 8px; border-top: 1px solid var(--rule); }
 .link-button { border: 0; padding: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: .22em; cursor: pointer; }
 .link-button:disabled { opacity: .6; cursor: progress; }
-@media (max-width: 760px) {
-  .site-header, .site-header.no-actions {
+/* Give the navigation its own row before it is squeezed by wallet controls. */
+@media (max-width: 1120px) {
+  .site-header:not(.no-actions) {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "brand actions" "nav nav";
   }
-  .site-header.no-actions { grid-template-areas: "brand brand" "nav nav"; }
-  .site-header .site-nav { justify-content: flex-start; }
+  .site-header:not(.no-actions) .site-nav { justify-content: flex-start; }
+}
+@media (max-width: 860px) {
+  .site-header.no-actions {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "brand" "nav";
+  }
+  .site-header.no-actions .site-nav { justify-content: flex-start; }
+}
+@media (max-width: 760px) {
+  .site-nav { gap: 0 22px; }
+  .site-nav a { padding-block: 10px; }
+  /* More specific than the base switch rule below. */
+  .site-header .site-nav .net-switch a { padding: 11px 14px; }
+  .wallet-button, .wallet-menu-button, .btn-sm, .segmented button, button.chip { min-height: 44px; }
+  .wallet-menu-button { min-width: 44px; }
+  .site-footer a { display: inline-block; padding-block: 10px; }
+  .wordmark { padding-block: 6px; }
+  .link-row a { display: inline-block; padding-block: 10px; }
 }
 @media (max-width: 480px) {
   .wordmark-sub { display: none; }
