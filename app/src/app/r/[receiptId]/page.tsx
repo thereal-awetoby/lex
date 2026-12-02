@@ -19,6 +19,7 @@ import {
 } from "@/lib/law";
 import {pathOn} from "@/config/contracts";
 import {useNetwork} from "@/hooks/useNetwork";
+import {formatChainTime} from "@/lib/chainTime";
 
 const ZERO32 =
   "0x0000000000000000000000000000000000000000000000000000000000000000";
@@ -41,11 +42,13 @@ export default function ReceiptPage() {
   const { data, isLoading, error } = useReceipt(receiptId);
   const client = usePublicClient({ chainId: net.chainId });
   const [txHash, setTxHash] = useState<`0x${string}`>();
+  const [txLookup, setTxLookup] = useState<"loading" | "found" | "missing" | "error">("loading");
 
   // The receipt struct has no tx hash; find the transaction from the indexed event
   useEffect(() => {
     let active = true;
     setTxHash(undefined);
+    setTxLookup("loading");
     if (!client || receiptId === undefined || !net.mandate) return;
     client
       .getLogs({
@@ -55,9 +58,13 @@ export default function ReceiptPage() {
         fromBlock: net.deployBlock,
       })
       .then((logs) => {
-        if (active) setTxHash(logs[0]?.transactionHash ?? undefined);
+        if (active) {
+          const hash = logs[0]?.transactionHash ?? undefined;
+          setTxHash(hash);
+          setTxLookup(hash ? "found" : "missing");
+        }
       })
-      .catch(() => {});
+      .catch(() => { if (active) setTxLookup("error"); });
     return () => {
       active = false;
     };
@@ -235,7 +242,7 @@ export default function ReceiptPage() {
             </>
           )}
           <dt>Time</dt>
-          <dd>{new Date(Number(r.timestamp) * 1000).toISOString()}</dd>
+          <dd>{formatChainTime(r.timestamp)}</dd>
           {relayer && (
             <>
               <dt>Submitted by relayer</dt>
@@ -256,7 +263,7 @@ export default function ReceiptPage() {
                 {txHash}
               </a>
             ) : (
-              <span className="muted">Not found in available logs.</span>
+              <span className="muted">{txLookup === "loading" ? "Looking for the transaction…" : txLookup === "error" ? "Transaction lookup unavailable; the RPC log request failed." : "Not found in available logs."}</span>
             )}
           </dd>
         </dl>

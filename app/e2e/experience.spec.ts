@@ -128,11 +128,15 @@ test("a missing wallet gives a dismissible error and returns focus", async ({pag
 
 
 test("owner can retry a mandate read and navigate the management sections", async ({page}) => {
+  test.setTimeout(90_000);
   const owner = "0x1234567890123456789012345678901234567890" as const;
-  const rules = {perTxCap:1000000n,rollingWindowCap:5000000n,rollingWindowDuration:86400n,perCounterpartyCap:0n,perCategoryCap:0n,cooldownSeconds:0n,activeWindowStart:0n,activeWindowEnd:0n,minCounterpartyTier:0n,absoluteCeiling:2000000n,exceptionMode:0,preferredRail:0,exceptionApprovalThreshold:0,exceptionTimeDelay:0n,timelockForRuleChange:0n};
+  const rules = {perTxCap:1000000n,rollingWindowCap:5000000n,rollingWindowDuration:86400n,perCounterpartyCap:0n,perCategoryCap:0n,cooldownSeconds:0n,activeWindowStart:0n,activeWindowEnd:0n,minCounterpartyTier:0n,absoluteCeiling:2000000n,exceptionMode:1,preferredRail:0,exceptionApprovalThreshold:1,exceptionTimeDelay:3600n,timelockForRuleChange:0n};
   let reads = 0;
   const event = parseAbiItem("event SpendDecision(uint256 indexed mandateId, uint256 indexed receiptId, uint8 decision, uint16 reasonCode, uint256 amount, address counterparty, bytes32 category)");
   const topics = encodeEventTopics({abi:[event], eventName:"SpendDecision", args:{mandateId:1n,receiptId:2n}});
+  const exceptionEvent = parseAbiItem("event ExceptionRequested(uint256 indexed mandateId, uint256 indexed exceptionId, uint256 amount, address counterparty)");
+  const exceptionTopics = encodeEventTopics({abi:[exceptionEvent],eventName:"ExceptionRequested",args:{mandateId:1n,exceptionId:3n}});
+  const exceptionLog = {address:"0x1111111111111111111111111111111111111111", topics:exceptionTopics, data:encodeAbiParameters(parseAbiParameters("uint256,address"),[1500000n,owner]), blockNumber:"0x10", blockHash:`0x${"22".repeat(32)}`, transactionHash:`0x${"11".repeat(32)}`, transactionIndex:"0x0", logIndex:"0x1", removed:false};
   const spendLog = {address:"0x1111111111111111111111111111111111111111", topics, data:encodeAbiParameters(parseAbiParameters("uint8,uint16,uint256,address,bytes32"),[1,2,1500000n,owner,`0x${"00".repeat(32)}`]), blockNumber:"0x10", blockHash:`0x${"22".repeat(32)}`, transactionHash:`0x${"11".repeat(32)}`, transactionIndex:"0x0", logIndex:"0x0", removed:false};
   await page.addInitScript((wallet) => {
     const listeners:Record<string, Function[]> = {};
@@ -154,7 +158,7 @@ test("owner can retry a mandate read and navigate the management sections", asyn
       let result:any = "0x";
       if (item.method === "eth_chainId") result = "0x85";
       else if (item.method === "eth_blockNumber") result = "0x10";
-      else if (item.method === "eth_getLogs") result = item.params[0].topics?.[0] === topics[0] ? [spendLog] : [];
+      else if (item.method === "eth_getLogs") result = item.params[0].topics?.[0] === topics[0] ? [spendLog] : item.params[0].topics?.[0] === exceptionTopics[0] ? [exceptionLog] : [];
       else if (item.method === "eth_getBlockByNumber") result = {number:"0x10",timestamp:"0x6553f100",hash:`0x${"11".repeat(32)}`,parentHash:`0x${"22".repeat(32)}`,transactions:[],gasLimit:"0x1000000",gasUsed:"0x0",baseFeePerGas:"0x1"};
       else if (item.method === "eth_call") {
         try {
@@ -162,7 +166,8 @@ test("owner can retry a mandate read and navigate the management sections", asyn
           if (functionName === "getMandate") {
             reads++;
             result = encodeFunctionResult({abi:MANDATE_ABI,functionName,result:[reads === 1 ? zeroAddress : owner,false,"0x372325443233fEbaC1F6998aC750276468c83CC6",2500000n,`0x${"11".repeat(32)}`,rules]});
-          } else if (functionName === "getPendingRuleChange") result = encodeFunctionResult({abi:MANDATE_ABI,functionName,result:[false,0n,rules]});
+          } else if (functionName === "getException") result = encodeFunctionResult({abi:MANDATE_ABI,functionName,result:{exceptionId:3n,mandateId:1n,amount:1500000n,counterparty:owner,category:`0x${"00".repeat(32)}`,reason:"Need a larger payment",createdAt:1700000000n,approvalCount:1n,resolved:false,approved:false,agent:owner}});
+          else if (functionName === "getPendingRuleChange") result = encodeFunctionResult({abi:MANDATE_ABI,functionName,result:[false,0n,rules]});
           else if (functionName === "guardian") result = encodeFunctionResult({abi:MANDATE_ABI,functionName,result:zeroAddress});
           else if (functionName === "heartbeatMaxSilence") result = encodeFunctionResult({abi:MANDATE_ABI,functionName,result:0n});
           else if (functionName === "approvers" || functionName === "isAgentBound") result = encodeFunctionResult({abi:MANDATE_ABI,functionName,result:false});
@@ -172,7 +177,7 @@ test("owner can retry a mandate read and navigate the management sections", asyn
     };
     await route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(Array.isArray(request) ? request.map(reply) : reply(request))});
   });
-  await page.setViewportSize({width:375,height:800});
+  await page.setViewportSize({width:320,height:800});
   await page.goto("/testnet/console");
   await page.getByRole("button", {name:"Connect wallet"}).click();
   await expect(page.getByRole("button", {name:/0x1234/})).toBeVisible();
@@ -194,5 +199,29 @@ test("owner can retry a mandate read and navigate the management sections", asyn
   await expect(page.getByText("Enter an amount with at most 6 decimal places.")).toBeVisible();
   await page.getByRole("button", {name:"Relay",exact:true}).click();
   await expect(page.getByRole("heading", {name:"Pay through the relayer"})).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  const navigation = page.getByRole("navigation", {name:"Mandate sections"});
+  for (const name of ["Overview", "Activity", "Agents", "Limits", "Fund", "Withdraw", "Exceptions", "Escrow", "Relay"]) {
+    const bounds = await navigation.getByRole("button", {name, exact:true}).boundingBox();
+    expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320, `${name} is visible without horizontal scrolling`).toBeTruthy();
+    await navigation.getByRole("button", {name, exact:true}).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const {violations} = await new AxeBuilder({page}).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(violations, `Accessibility in ${name}`).toEqual([]);
+  }
+  await navigation.getByRole("button", {name:"Exceptions",exact:true}).click();
+  await expect(page.getByText("Waiting for the observed chain time", {exact:false})).toBeVisible();
+  await expect(page.getByRole("button", {name:"Execute",exact:true})).toHaveCount(0);
+  await navigation.getByRole("button", {name:"Agents",exact:true}).click();
+  await page.getByRole("button", {name:"Bind",exact:true}).click();
+  await expect(page.getByRole("alert").filter({hasText:"valid agent address to bind"})).toBeVisible();
+  await page.getByRole("button", {name:"Open another"}).click();
+  await expect(page.getByLabel("Mandate number")).toHaveValue("");
+  await expect(page.getByLabel("Mandate number")).toBeFocused();
+});
+
+test("an unconfigured mainnet links to the configured testnet", async ({page}) => {
+  await page.goto("/console?m=1");
+  await expect(page.getByRole("heading", {name:"Mainnet is not configured"})).toBeVisible();
+  await page.getByRole("link", {name:"Go to Testnet"}).click();
+  await expect(page).toHaveURL(/\/testnet\/console$/);
 });

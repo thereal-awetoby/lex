@@ -24,7 +24,7 @@ test("never funds if approval fails or reverts", async () => {
 test("rejects a reverted funding and invalid amounts", async () => {
   await assert.rejects(fundInOrder({amount: "1", approve: async () => approveHash, fund: async () => fundHash,
     wait: async h => ({status: h === approveHash ? "success" : "reverted"})}), /Funding transaction reverted/);
-  for (const amount of ["0", "-1", "1e2", "0.0000001", "abc"]) {
+  for (const amount of ["0", "-1", "1e2", "0.0000001", "abc", "9".repeat(80)]) {
     await assert.rejects(fundInOrder({amount, approve: async () => {throw Error("unexpected");}, fund: async () => fundHash,
       wait: async () => ({status: "success"})}), /amount|Amount/);
   }

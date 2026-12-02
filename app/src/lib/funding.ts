@@ -1,4 +1,5 @@
-import { parseUnits, type Hex } from "viem";
+import { type Hex } from "viem";
+import { parseTokenAmount } from "./tokenAmount";
 
 /** Ensure approval is mined successfully before submitting funding. */
 export async function fundInOrder(input: {
@@ -9,9 +10,7 @@ export async function fundInOrder(input: {
   onStage?: (message: string) => void;
   onSubmitted?: (stage: "approval" | "funding", hash: Hex) => void;
 }): Promise<Hex> {
-  if (!/^\d+(?:\.\d{1,6})?$/.test(input.amount)) throw new Error("Enter a positive amount with at most 6 decimal places");
-  const amount = parseUnits(input.amount, 6);
-  if (amount <= 0n) throw new Error("Amount must be greater than zero");
+  const amount = parseTokenAmount(input.amount);
   input.onStage?.("Confirm token approval in your wallet...");
   const approval = await input.approve(amount);
   input.onSubmitted?.("approval", approval);

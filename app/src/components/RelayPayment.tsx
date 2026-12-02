@@ -7,6 +7,7 @@ import { MANDATE_ABI, REASON_CODES, SPEND_INTENT_TYPES, encodeCategory, relaySpe
 import { pathOn } from "@/config/contracts";
 import { useNetwork } from "@/hooks/useNetwork";
 import { useActiveNetwork } from "@/hooks/useActiveNetwork";
+import { useWalletScope } from "@/hooks/useWalletScope";
 
 const ZERO = `0x${"00".repeat(32)}` as const;
 
@@ -14,6 +15,7 @@ const ZERO = `0x${"00".repeat(32)}` as const;
 export function RelayPayment({mandateId, symbol="tokens"}: {mandateId: bigint; symbol?: string}) {
   const net = useNetwork();
   const isActive = useActiveNetwork();
+  const isSameWallet = useWalletScope();
   const {address, chainId} = useAccount();
   const client = usePublicClient({chainId: net.chainId});
   const {signTypedDataAsync} = useSignTypedData();
@@ -43,9 +45,9 @@ export function RelayPayment({mandateId, symbol="tokens"}: {mandateId: bigint; s
         client.getBlock(),
       ]);
       const intent = {mandateId, amount: value, counterparty, category: encodeCategory(category), ref: ZERO, hspOrderId: ZERO, nonce, deadline: block.timestamp + 600n};
-      if (!isActive()) return;
+      if (!isActive() || !isSameWallet()) throw new Error("The view or wallet changed; no relayer request was submitted. Review and try again.");
       const signature = await signTypedDataAsync({account: address, domain: {name: "LexMandate", version: "1", chainId: net.chainId, verifyingContract: net.mandate}, types: SPEND_INTENT_TYPES, primaryType: "SpendIntent", message: intent});
-      if (!isActive()) return;
+      if (!isActive() || !isSameWallet()) throw new Error("The view or wallet changed; no relayer request was submitted. Review and try again.");
       sent = true;
       const result = await relaySpendIntent(pathOn(net, "/api/relay"), intent, signature);
       if (result.txHash && isHex(result.txHash) && result.txHash.length === 66) setTxHash(result.txHash);

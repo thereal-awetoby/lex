@@ -142,7 +142,8 @@ export default function MandatePublicPage() {
             <h2 className="h2">Check a payment</h2>
             <p className="section-note">
               Calls canSpend without sending a transaction; it does not check
-              agent binding, agent caps or heartbeat.
+              agent binding, agent caps or heartbeat. Results can change before
+              a payment is submitted.
             </p>
           </div>
         </div>
@@ -184,6 +185,7 @@ function PaymentCheck({
   } catch {}
   const valid =
     parsed !== undefined &&
+    parsed > 0n &&
     parsed < 2n ** 256n &&
     isAddress(counterparty) &&
     !!category &&
@@ -230,7 +232,7 @@ function PaymentCheck({
       <div aria-live="polite">
         {!valid ? (
           <p className="small muted">
-            Enter a valid amount, address and category.
+            Enter a positive amount (up to 6 decimals), a valid address and a category of up to 32 UTF-8 bytes.
           </p>
         ) : error ? (
           <p className="error-text">Couldn’t check: {error.message}</p>

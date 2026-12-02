@@ -14,10 +14,12 @@ import { useMandateWrite } from "@/hooks/useMandate";
 import { pathOn } from "@/config/contracts";
 import { useNetwork } from "@/hooks/useNetwork";
 import { useActiveNetwork } from "@/hooks/useActiveNetwork";
+import { useWalletScope } from "@/hooks/useWalletScope";
 
 export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
   const net = useNetwork();
   const isActive = useActiveNetwork();
+  const isSameWallet = useWalletScope();
   const { address } = useAccount();
   const client = usePublicClient({chainId: net.chainId});
   const [checkingToken, setCheckingToken] = useState(false);
@@ -88,9 +90,9 @@ export function CreateMandate({onCreated}: {onCreated?: (id: bigint) => void}) {
       if (!client || !extraReady) throw new Error("Cannot verify that the configured token has 6 decimals. Check the selected chain and retry.");
       setCheckingToken(true);
       await verifyExtraToken({expectedChain: net.chainId, getChainId: () => client.getChainId(), readDecimals: () => client.readContract({address: form.token, abi: DECIMALS_ABI, functionName: "decimals"})});
-      if (currentForm.current !== form || currentAddress.current !== address) throw new Error("The form or connected account changed while checking the token. Review and submit again.");
+      if (currentForm.current !== form || currentAddress.current !== address || !isSameWallet()) throw new Error("The form or connected account changed while checking the token. Review and submit again.");
     }
-    if (!isActive()) return;
+    if (!isActive()) throw new Error("The view changed while checking the token. Review and submit again.");
     writeContract({ chainId: net.chainId,
       address: mandateAddress,
       abi: mandateAbi,

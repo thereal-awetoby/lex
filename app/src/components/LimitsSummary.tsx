@@ -2,7 +2,8 @@
 import {useMandateState} from "@/hooks/useMandateState";
 import {duration} from "@/lib/ruleDraft";
 import {fmtAmount} from "@/lib/law";
-function utc(seconds:bigint) {const ms=seconds*1000n;return ms<=8640000000000000n ? new Date(Number(ms)).toISOString().replace('T',' ').replace('.000Z',' UTC') : `chain timestamp ${seconds}`;}
+import {formatChainTime} from "@/lib/chainTime";
+function utc(seconds:bigint) {return formatChainTime(seconds).replace('T',' ').replace('.000Z',' UTC');}
 /** Current controls reconstructed from events and read at the same block. */
 export function LimitsSummary({mandateId,refreshKey,symbol=""}:{mandateId:bigint;refreshKey?:unknown;symbol?:string}) {
  const {state,loading,error}=useMandateState(mandateId,refreshKey);

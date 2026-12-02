@@ -114,3 +114,27 @@ test("activity entries label each value, including their links", () => {
   assert.match(html, /href="\/r\/1"/);
   assert.match(html, /\/tx\/0x/);
 });
+
+test("follow-up actions are invalidated when a kept-mounted view or tab changes", () => {
+  const {ActiveViewContext, useActiveNetwork} = require("../src/hooks/useActiveNetwork") as typeof import("../src/hooks/useActiveNetwork");
+  let latest!: () => boolean;
+  function Probe({enabled}: {enabled: boolean}) { latest = useActiveNetwork(enabled); return null; }
+  let r!:ReactTestRenderer;
+  const view = (active:boolean, enabled:boolean) => <ActiveViewContext.Provider value={active}><Probe enabled={enabled}/></ActiveViewContext.Provider>;
+  act(() => {r = create(view(true, true));});
+  const started = latest;
+  assert.equal(started(), true);
+  act(() => {r.update(view(false, true));});
+  assert.equal(started(), false);
+  act(() => {r.update(view(true, true));});
+  assert.equal(started(), false);
+  assert.equal(latest(), true);
+  const second = latest;
+  act(() => {r.update(view(true, false));});
+  act(() => {r.update(view(true, true));});
+  assert.equal(second(), false);
+  assert.equal(latest(), true);
+  const third = latest;
+  act(() => r.unmount());
+  assert.equal(third(), false);
+});
