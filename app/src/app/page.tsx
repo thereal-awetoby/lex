@@ -9,13 +9,14 @@ import { AgentSession } from "@/components/landing/AgentSession";
 import { useMandateRead, useReceipt } from "@/hooks/useMandate";
 import { useMandateLogs } from "@/hooks/useMandateLogs";
 import { pathOn } from "@/config/contracts";
-import { useNetwork } from "@/hooks/useNetwork";
+import { useExampleUnit, useNetwork } from "@/hooks/useNetwork";
 import { tokenSymbol } from "@/lib/law";
 import { EXAMPLE_HASH, type FullRules } from "@/lib/policySeal";
 
 const SOURCE_URL = "https://github.com/thereal-awetoby/lex";
 export default function Home() {
   const net = useNetwork(),
+    unit = useExampleUnit(),
     demoId = net.mandate ? net.demoMandateId : undefined;
   const { data } = useMandateRead(demoId),
     logs = useMandateLogs(demoId);
@@ -52,7 +53,7 @@ export default function Home() {
           </h1>
           <div className="landing-lede">
             <p className="lead">
-              An owner funds a mandate on HashKey Chain and binds agent keys to
+              An owner funds a mandate on {net.chain.name} and binds agent keys to
               it. The contract checks authorized payment attempts against the
               owner’s rules and records decisions as receipts.
             </p>
@@ -84,7 +85,7 @@ export default function Home() {
         mandateId={demoId}
         rules={rules}
         policyHash={policyHash}
-        symbol={rules ? symbol : "USDT"}
+        symbol={rules ? symbol : unit}
       />
       <AgentSession />
       {demoId !== undefined && (
@@ -92,7 +93,7 @@ export default function Home() {
           <div className="section-head">
             <div>
               <h2 className="h2" id="live-title">
-                Live on HashKey Chain{net.key === "testnet" ? " testnet" : ""}
+                Live on {net.chain.name}
               </h2>
               <p className="section-note">
                 Decisions on mandate {demoId.toString()}, read from the
@@ -119,11 +120,11 @@ export default function Home() {
               Contract on the explorer
             </a>
             <a
-              href={`${SOURCE_URL}/blob/main/docs/${net.key === "testnet" ? "TESTNET" : "MAINNET"}_PROOFS.md`}
+              href={`${SOURCE_URL}/blob/main/docs/${net.key.toUpperCase()}_PROOFS.md`}
               target="_blank"
               rel="noopener noreferrer"
             >
-              {net.key === "testnet" ? "Testnet proof status" : "Mainnet proof status"}
+              {net.label} proof status
             </a>
           </p>
         </section>

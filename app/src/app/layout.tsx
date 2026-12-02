@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   openGraph: { images: [{ url: "/og.png", width: 1200, height: 630, alt: "Lex: spending mandates for AI agents" }] },
   twitter: { card: "summary_large_image", images: [{url: "/og.png", alt: "Lex: spending mandates for AI agents"}] },
   title: "Lex: spending mandates for AI agents",
-  description: "Spending rules for AI agents, enforced by a contract on HashKey Chain. Authorized payment decisions are recorded as receipts.",
+  description: "Spending rules for AI agents, enforced by a smart contract. Authorized payment decisions are recorded as receipts.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

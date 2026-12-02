@@ -148,7 +148,18 @@ From the repository root, `npm run deploy` **broadcasts to HashKey mainnet and r
 
 For a single agent payment or a read-only preflight, see [the demo guide](docs/DEMO.md#3-an-agent-over-mcp).
 
-Environment variables are listed in `.env.example`. The app serves mainnet at `/` and testnet at `/testnet`, with independent addresses, deployment blocks, token options, RPCs and explorers; see `.env.example`. Empty RPC/explorer overrides use each network’s defaults. CI builds and tests the contracts and SDK, tests app funding sequencing, type-checks MCP, builds the app, and runs the proof exercise on local Anvil.
+Environment variables are listed in `.env.example`. The app serves mainnet at `/`, testnet at `/testnet`, and Ethereum Sepolia at `/sepolia`, with independent addresses, deployment blocks, token options, RPCs and explorers; see `.env.example`. Empty RPC/explorer overrides use each network’s defaults. CI builds and tests the contracts and SDK, tests app funding sequencing, type-checks MCP, builds the app, and runs the proof exercise on local Anvil.
+
+### Ethereum Sepolia
+
+Lex supports Ethereum Sepolia (chain 11155111, gas in Sepolia ETH) using the same contracts, with Circle's test USDC (`0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`) as the default token. This is a test network; no Sepolia deployment or proof run is claimed here.
+
+1. Fund the owner, agent and optional relayer with Sepolia ETH and obtain test USDC from [Circle's faucet](https://faucet.circle.com/) for Ethereum Sepolia.
+2. Deploy the existing contracts and run the proof exercise using the commands in [the Sepolia runbook](docs/SEPOLIA_PROOFS.md). Confirm chain, contract and token before signing or broadcasting.
+3. Set `NEXT_PUBLIC_SEPOLIA_MANDATE_ADDRESS`, `NEXT_PUBLIC_SEPOLIA_DEPLOY_BLOCK`, and preferably `NEXT_PUBLIC_SEPOLIA_RPC_URL`, then rebuild. Optional `NEXT_PUBLIC_DEFAULT_NETWORK=sepolia` selects it at `/` when mainnet is not configured. Its relayer uses the separate `SEPOLIA_RELAYER_PRIVATE_KEY` and `SEPOLIA_RELAY_MANDATE_IDS` settings. Never put private keys in public variables.
+4. MCP and `npm run pay` use `HSK_CHAIN_ID=11155111` and optionally `HSK_RPC_URL`. The legacy app variable `NEXT_PUBLIC_CHAIN_ID` must remain 177 or 133, not 11155111.
+
+HSP merchant carts are HashKey-specific; Sepolia proof scripts use a locally signed illustrative cart, not a live HSP merchant integration.
 
 ## MCP server
 
@@ -162,7 +173,7 @@ LEX_MANDATE_ADDRESS=0x... LEX_AGENT_PRIVATE_KEY=0x... npx tsx mcp/src/server.ts
 |----------|---------|
 | `LEX_MANDATE_ADDRESS` | Mandate contract address |
 | `LEX_AGENT_PRIVATE_KEY` | Agent key for signing or on-chain writes; omit for read-only use |
-| `HSK_CHAIN_ID`, `HSK_RPC_URL` | Select mainnet (177, default), testnet (133), or an explicit local chain with its RPC; startup rejects a chain mismatch |
+| `HSK_CHAIN_ID`, `HSK_RPC_URL` | Select mainnet (177, default), testnet (133), Sepolia (11155111), or an explicit local chain with its RPC; startup rejects a chain mismatch |
 | `LEX_RELAYER_URL` | App relayer endpoint for `pay_via_relayer` |
 | `LEX_HSP_MERCHANT_SIGNERS` | Comma-separated trusted merchant signer addresses for `pay_hsp_cart` |
 | `LEX_HSP_ALLOW_UNVERIFIED` | `true` permits unverified merchant carts for testing only |
@@ -191,6 +202,7 @@ Set `NEXT_PUBLIC_MANDATE_ADDRESS` and `NEXT_PUBLIC_DEPLOY_BLOCK` for mainnet, an
 - [Demo](docs/DEMO.md)
 - [Mainnet proofs](docs/MAINNET_PROOFS.md)
 - [Testnet proofs](docs/TESTNET_PROOFS.md)
+- [Ethereum Sepolia proofs](docs/SEPOLIA_PROOFS.md)
 
 ## License
 

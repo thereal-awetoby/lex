@@ -61,7 +61,7 @@ export function Shell({
               Contract
             </a>
           )}
-          {LIVE_NETWORKS.length > 1 ? <span className="net-switch" role="group" aria-label="Network">{LIVE_NETWORKS.map(n=><Link key={n.key} href={pathOn(n, switchTo)} aria-current={n.key === net.key ? "true" : undefined}>{n.label}</Link>)}</span> : LIVE_NETWORKS.length === 1 && LIVE_NETWORKS[0].key !== net.key ? <Link className="net-tag" href={pathOn(LIVE_NETWORKS[0], switchTo)}>Go to {LIVE_NETWORKS[0].label}</Link> : net.key === "testnet" && <span className="net-tag">Testnet</span>}
+          {LIVE_NETWORKS.length > 1 ? <span className="net-switch" role="group" aria-label="Network">{LIVE_NETWORKS.map(n=><Link key={n.key} href={pathOn(n, switchTo)} aria-current={n.key === net.key ? "true" : undefined}>{n.label}</Link>)}</span> : LIVE_NETWORKS.length === 1 && LIVE_NETWORKS[0].key !== net.key ? <Link className="net-tag" href={pathOn(LIVE_NETWORKS[0], switchTo)}>Go to {LIVE_NETWORKS[0].label}</Link> : net.key !== "mainnet" && <span className="net-tag">{net.label}</span>}
           <a
             href="https://github.com/thereal-awetoby/lex"
             target="_blank"
@@ -77,7 +77,7 @@ export function Shell({
       <footer className="site-footer">
         <div className="container site-footer-inner">
           <span>
-            HashKey Chain{net.chainId === 133 ? " testnet" : ""} · Chain {net.chainId}
+            {net.chain.name} · Chain {net.chainId}
           </span>
           {net.mandate && (
             <a

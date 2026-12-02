@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useInView } from "@/hooks/useInView";
 import type { DecisionLog } from "@/hooks/useMandateLogs";
 import { pathOn } from "@/config/contracts";
-import { useNetwork } from "@/hooks/useNetwork";
+import { useExampleUnit, useNetwork } from "@/hooks/useNetwork";
 import { VERDICT, decisionKind, fmtAmount, reason, shortHex } from "@/lib/law";
 import { Seal } from "../Seal";
 const PARTS = [
@@ -52,6 +52,7 @@ export function ReceiptAnatomy({
   policyHash?: `0x${string}`;
 }) {
   const net = useNetwork(),
+    unit = useExampleUnit(),
     { ref, inView } = useInView<HTMLDivElement>(0.3);
   const [active, setActive] = useState<Part>("verdict");
   const selected = PARTS.find((part) => part.id === active)!;
@@ -122,7 +123,7 @@ export function ReceiptAnatomy({
         <p className="amount-line">
           <strong className="num">
             {decision ? fmtAmount(decision.amount) : "1.50"}{" "}
-            {decision ? symbol : "USDT"}
+            {decision ? symbol : unit}
           </strong>{" "}
           to{" "}
           <span className="hex is-short">

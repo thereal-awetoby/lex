@@ -22,6 +22,15 @@ export const HSK_TESTNET = {
   },
 } as const;
 
+/** Ethereum Sepolia and Circle's six-decimal test USDC. */
+export const ETH_SEPOLIA = {
+  id: 11155111,
+  name: "Ethereum Sepolia",
+  rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
+  explorerUrl: "https://sepolia.etherscan.io",
+  tokens: { USDC: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238" as `0x${string}` },
+} as const;
+
 export const REASON_CODES: Record<number, string> = {
   0: "OK",
   1: "PAUSED",

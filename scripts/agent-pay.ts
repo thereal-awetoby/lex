@@ -3,7 +3,7 @@
  * npm run pay -- --mandate 1 --to 0x... --amount 0.20 --category data [--ref text-or-bytes32] [--check]
  *
  * LEX_MANDATE_ADDRESS and LEX_AGENT_PRIVATE_KEY are required. HSK_CHAIN_ID defaults to 177;
- * HSK_RPC_URL defaults to the selected HashKey chain's RPC. Other chains require both explicitly.
+ * HSK_RPC_URL defaults to the selected known chain's RPC. Other chains require both explicitly.
  * APP_URL optionally links the receipt. Only 6-decimal tokens are supported.
  * Exit: 0 ALLOW/check allowed, 2 REFUSE/check refused, 1 error or unverified outcome.
  */
@@ -24,7 +24,7 @@ async function main(): Promise<number> {
   let account;
   try { account = privateKeyToAccount(key as Hex); } catch { throw new Error("LEX_AGENT_PRIVATE_KEY is not a valid private key."); }
   const network = resolveNetwork(process.env.HSK_CHAIN_ID, process.env.HSK_RPC_URL);
-  const chain: Chain = {id:network.chainId,name:`Chain ${network.chainId}`,nativeCurrency:{name:"HSK",symbol:"HSK",decimals:18},rpcUrls:{default:{http:[network.rpc]}}};
+  const chain: Chain = {id:network.chainId,name:`Chain ${network.chainId}`,nativeCurrency:network.currency,rpcUrls:{default:{http:[network.rpc]}}};
   const client = createPublicClient({chain,transport:http(network.rpc)});
   const actualChain = await client.getChainId();
   if (actualChain !== network.chainId) throw new Error(`RPC chain ${actualChain} does not match HSK_CHAIN_ID ${network.chainId}.`);

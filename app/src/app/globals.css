@@ -706,7 +706,7 @@ a:hover {
 .link-button { border: 0; padding: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: .22em; cursor: pointer; }
 .link-button:disabled { opacity: .6; cursor: progress; }
 /* Give the navigation its own row before it is squeezed by wallet controls. */
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .site-header:not(.no-actions) {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "brand actions" "nav nav";
@@ -1510,4 +1510,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .parts-controls { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .part-button { grid-column: span 2; min-width: 0; padding: 8px 4px; font-size: 13px; white-space: nowrap; }
   .part-button:nth-last-child(-n + 2) { grid-column: span 3; }
+}
+
+/* Three network choices need a full row on narrow navigation layouts. */
+@media (min-width: 641px) and (max-width: 1180px) {
+  .site-header.no-actions { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "nav"; }
+  .site-header.no-actions .site-nav { justify-content: flex-start; }
+}
+@media (max-width: 640px) {
+  .site-header .site-nav .net-switch { grid-column: 1 / -1; max-width: 100%; flex-wrap: wrap; }
 }

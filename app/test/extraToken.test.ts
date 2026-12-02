@@ -22,6 +22,8 @@ test("extra token verification fails closed for unavailable, wrong chain or deci
 test("MCP selects a configured chain and rejects RPC mismatches",()=>{
  assert.equal(resolveNetwork().id,177);
  assert.equal(resolveNetwork("133").id,133);
+ assert.equal(resolveNetwork("11155111").id,11155111);
+ assert.equal(resolveNetwork("11155111").currency.symbol,"ETH");
  assert.throws(()=>resolveNetwork("31337"),/HSK_RPC_URL/);
  assert.equal(resolveNetwork("31337","http://localhost:8545").id,31337);
  assert.throws(()=>resolveNetwork("oops","http://localhost:8545"));

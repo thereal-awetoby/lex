@@ -3,14 +3,14 @@
  * decision against the expected result, and prints a proof table for
  * docs/MAINNET_PROOFS.md. Exits non-zero if any decision is not what it should be.
  *
- * Works on HSK mainnet (177), testnet (133) or a local node.
+ * Works on HSK mainnet (177), testnet (133), Ethereum Sepolia (11155111), or a local node.
  *
  * Env:
- *   HSK_RPC_URL           RPC endpoint (default https://mainnet.hsk.xyz)
+ *   HSK_RPC_URL           RPC endpoint (default HashKey mainnet; set explicitly for Sepolia or testnet)
  *   LEX_MANDATE_ADDRESS   deployed Mandate contract
  *   DEPLOYER_PRIVATE_KEY  owner key: needs 5 of the token, plus gas
  *   AGENT_PRIVATE_KEY     agent key: needs gas
- *   TOKEN_ADDRESS         6-decimal token (default: USDT on 177, USDC on 133)
+ *   TOKEN_ADDRESS         6-decimal token (default: USDT on 177, USDC.e on 133, Circle USDC on 11155111)
  *   COUNTERPARTY          payee (default: the owner, so paid amounts come back)
  *   APP_URL               optional; adds /r/:id receipt links to the table
  *   PROOFS_FILE           optional existing file whose Results section is replaced on full success
@@ -28,11 +28,12 @@ import {
   type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { prepareProofFile, writeProofResults } from "./proof-results.ts";
+import { isSepoliaGenesis, prepareProofFile, writeProofResults } from "./proof-results.ts";
 import { resolveProofToken } from "./proof-token.ts";
 import {
   CATEGORIES,
   ExceptionMode,
+  ETH_SEPOLIA,
   HSK_MAINNET,
   HSK_TESTNET,
   HspMerchant,
@@ -76,19 +77,27 @@ async function main() {
     throw new Error("Set LEX_MANDATE_ADDRESS, DEPLOYER_PRIVATE_KEY and AGENT_PRIVATE_KEY");
   }
 
-  // Build the chain from the RPC so the same run works on mainnet, testnet or a local node
-  const chainId = await createPublicClient({ transport: http(RPC) }).getChainId();
+  // Read the chain identity before any writes. An RPC may still lie, so use a trusted provider.
+  const discovery = createPublicClient({ transport: http(RPC) });
+  const chainId = await discovery.getChainId();
+  // If a chain was explicitly selected, never trust an RPC on another chain.
+  if (process.env.HSK_CHAIN_ID && (!/^\d+$/.test(process.env.HSK_CHAIN_ID) || Number(process.env.HSK_CHAIN_ID) !== chainId)) {
+    throw new Error(`RPC chain ${chainId} does not match HSK_CHAIN_ID ${process.env.HSK_CHAIN_ID}`);
+  }
+  const onSepolia = chainId === ETH_SEPOLIA.id;
+  const genesisHash = onSepolia ? (await discovery.getBlock({blockNumber:0n})).hash : undefined;
+  const canonicalSepolia = onSepolia && isSepoliaGenesis(genesisHash ?? undefined);
   // Validate the output file before performing any on-chain writes.
   const proofsFile = process.env.PROOFS_FILE;
-  const proofOutput = proofsFile ? prepareProofFile(proofsFile, chainId) : undefined;
+  const proofOutput = proofsFile ? prepareProofFile(proofsFile, chainId, genesisHash ?? undefined) : undefined;
   const chain: Chain = {
     id: chainId,
-    name: `HashKey Chain (${chainId})`,
-    nativeCurrency: { name: "HSK", symbol: "HSK", decimals: 18 },
+    name: onSepolia ? ETH_SEPOLIA.name : `Chain ${chainId}`,
+    nativeCurrency: onSepolia ? {name:"Ether",symbol:"ETH",decimals:18} : {name:"HSK",symbol:"HSK",decimals:18},
     rpcUrls: { default: { http: [RPC] } },
   };
   const explorer =
-    chainId === HSK_MAINNET.id ? HSK_MAINNET.explorerUrl : chainId === HSK_TESTNET.id ? HSK_TESTNET.explorerUrl : "";
+    chainId === HSK_MAINNET.id ? HSK_MAINNET.explorerUrl : chainId === HSK_TESTNET.id ? HSK_TESTNET.explorerUrl : canonicalSepolia ? ETH_SEPOLIA.explorerUrl : "";
   const token = resolveProofToken(chainId, process.env.TOKEN_ADDRESS);
 
   const owner = privateKeyToAccount(OWNER_KEY);
@@ -120,8 +129,9 @@ async function main() {
     ["agent", agent.address],
     ["relayer", relayer.address],
   ] as const) {
-    if ((await client.getBalance({ address })) === 0n) throw new Error(`${name} ${address} has no HSK for gas`);
+    if ((await client.getBalance({ address })) === 0n) throw new Error(`${name} ${address} has no ${chain.nativeCurrency.symbol} for gas`);
   }
+  if (onSepolia && !canonicalSepolia) console.warn("This RPC has Sepolia's chain ID but not its genesis hash; treating it as a local or noncanonical chain.");
   console.log(`Chain ${chainId}, Mandate ${MANDATE}, token ${symbol} ${token}`);
   console.log(`Owner ${owner.address}, agent ${agent.address}, counterparty ${counterparty}\n`);
 
@@ -298,8 +308,10 @@ async function main() {
 
   // ── Proof table ────────────────────────────────────────────────────
   const txCell = (h?: Hex) => (!h ? "" : explorer ? `[${h.slice(0, 10)}…](${explorer}/tx/${h})` : `\`${h}\``);
+  const prefix = chainId === HSK_TESTNET.id ? "/testnet" : onSepolia ? "/sepolia" : "";
+  const receiptBase = prefix && APP_URL.endsWith(prefix) ? APP_URL : `${APP_URL}${prefix}`;
   const receiptCell = (id?: bigint) =>
-    id === undefined ? "" : APP_URL ? `[#${id}](${APP_URL}/r/${id})` : `#${id}`;
+    id === undefined ? "" : APP_URL ? `[#${id}](${receiptBase}/r/${id})` : `#${id}`;
 
   const table = [
     `### Run on chain ${chainId}, ${new Date().toISOString().slice(0, 10)}`,

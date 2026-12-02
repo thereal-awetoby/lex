@@ -3,15 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import { reason } from "@/lib/law";
 import { INITIAL_SIM, SIM_ORDER, SIM_WALKTHROUGH, simReason, simSpend, simUsed } from "@/lib/simulator";
 import { prefersReducedMotion, useInView } from "@/hooks/useInView";
+import { useExampleUnit } from "@/hooks/useNetwork";
 import { DecisionMark } from "../DecisionMark";
 
 const vendor = "0x2b9C…5B7c", dead = "0x0000…dEaD";
-const clauses = [
-  { n: 1, text: "No more than 1.00 USDT in one payment." },
-  { n: 2, text: "No more than 5.00 USDT in a 24-hour window." },
-  { n: 5, text: "No payment above 2.00 USDT, exceptions included." },
+const clausesFor = (unit: string) => [
+  { n: 1, text: `No more than 1.00 ${unit} in one payment.` },
+  { n: 2, text: `No more than 5.00 ${unit} in a 24-hour window.` },
+  { n: 5, text: `No payment above 2.00 ${unit}, exceptions included.` },
   { n: 10, text: `Never ${dead}.` },
-  { n: 12, text: "compute: 0.50 USDT in total." },
+  { n: 12, text: `compute: 0.50 ${unit} in total.` },
   { n: 13, text: "An agent that hasn’t checked in for an hour can’t pay." },
 ];
 const money = (n: number) => (n / 100).toFixed(2);
@@ -26,6 +27,8 @@ function outcome(scene: typeof SIM_WALKTHROUGH[number]) {
 }
 
 export function Simulator() {
+  const unit = useExampleUnit();
+  const clauses = clausesFor(unit);
   const [sceneIndex, setSceneIndex] = useState(0);
   // -1 introduces the example, 0..5 check rules, 6 shows the decision.
   const [phase, setPhase] = useState(-1);
@@ -104,8 +107,8 @@ export function Simulator() {
           <div>
             <p className="sim-col-title">{shown ? `Example ${sceneIndex + 1} of ${SIM_WALKTHROUGH.length} · Rule ${scene.rule}` : "Walkthrough"}</p>
             {!shown ? <p className="sim-request">Press play to see how the rules guide each payment.</p> : <>
-              <p className="sim-context">{scene.context}</p>
-              <p className="sim-request">The agent asks to pay <strong className="num">{money(scene.payment.amount)} USDT</strong> to <span className="hex">{scene.payment.denied ? dead : vendor}</span> for {scene.payment.category}.</p>
+              <p className="sim-context">{scene.context.replaceAll("{unit}", unit)}</p>
+              <p className="sim-request">The agent asks to pay <strong className="num">{money(scene.payment.amount)} {unit}</strong> to <span className="hex">{scene.payment.denied ? dead : vendor}</span> for {scene.payment.category}.</p>
             </>}
           </div>
           <div className="sim-verdict-area">
@@ -156,7 +159,7 @@ export function Simulator() {
               <span className="sim-receipt-n">{seq}</span>
               <div>
                 <DecisionMark decision={decision ? 1 : 0} />
-                <p className="small">{money(item.payment.amount)} USDT to <span className="hex">{item.payment.denied ? dead : vendor}</span></p>
+                <p className="small">{money(item.payment.amount)} {unit} to <span className="hex">{item.payment.denied ? dead : vendor}</span></p>
                 <p className="small muted">{decision ? `Rule ${decision.section}: ${reason(decision.code).text}` : "Within the example rules"}</p>
               </div>
             </li>)}
