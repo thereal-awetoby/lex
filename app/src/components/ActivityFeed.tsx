@@ -63,7 +63,7 @@ export function ActivityFeed({
             <div className="docket-field"><span className="docket-label">Transaction</span>
               <a
                 className="docket-tx hex is-short"
-                aria-label={`View transaction ${d.txHash} on the explorer`}
+                aria-label={`View transaction ${shortHex(d.txHash)} on the explorer. Full hash ${d.txHash}`}
                 href={`${net.explorerUrl}/tx/${d.txHash}`}
                 target="_blank"
                 rel="noopener noreferrer"

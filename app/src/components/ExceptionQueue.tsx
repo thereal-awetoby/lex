@@ -1,7 +1,9 @@
 "use client";
 
 import { formatUnits } from "viem";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useBlock } from "wagmi";
+import { exceptionDelayReady } from "@/lib/chainTime";
 import { useNetwork } from "@/hooks/useNetwork";
 import { useException, useMandateWrite } from "@/hooks/useMandate";
 
@@ -20,23 +22,23 @@ export function ExceptionQueue({
   timeDelay: bigint;
   symbol?: string;
 }) {
+  const net = useNetwork();
+  const {data: block} = useBlock({chainId: net.chainId, watch: true});
   if (exceptionIds.length === 0) {
     return <p className="text-sm text-gray-500">No exception requests.</p>;
   }
   return (
     <div className="space-y-2">
       {exceptionIds.map((id) => (
-        <ExceptionRow key={id.toString()} id={id} canAct={canAct} canExecute={canExecute} timeDelay={timeDelay} symbol={symbol} />
+        <ExceptionRow key={id.toString()} id={id} canAct={canAct} canExecute={canExecute} timeDelay={timeDelay} chainTime={block?.timestamp} symbol={symbol} />
       ))}
     </div>
   );
 }
 
-function ExceptionRow({ id, canAct, canExecute, timeDelay, symbol }: { id: bigint; canAct: boolean; canExecute: boolean; timeDelay: bigint; symbol: string }) {
+function ExceptionRow({ id, canAct, canExecute, timeDelay, chainTime, symbol }: { id: bigint; canAct: boolean; canExecute: boolean; timeDelay: bigint; chainTime?: bigint; symbol: string }) {
   const net = useNetwork();
   const { data, refetch, error: readError, isLoading } = useException(id);
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  useEffect(() => { const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 10000); return () => clearInterval(timer); }, []);
   const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash, error } = useMandateWrite();
   useEffect(() => { if (isSuccess) void refetch(); }, [isSuccess, hash, refetch]);
 
@@ -44,8 +46,7 @@ function ExceptionRow({ id, canAct, canExecute, timeDelay, symbol }: { id: bigin
   if (!data) return <p className="text-sm">{isLoading ? "Loading" : "No data for"} exception #{id.toString()}.</p>;
   const e = data as any;
   const status = !e.resolved ? "Pending" : e.approved ? "Approved" : "Rejected";
-  const delayReady =
-    timeDelay > 0n && BigInt(now) >= BigInt(e.createdAt) + timeDelay;
+  const delayReady = exceptionDelayReady(chainTime, BigInt(e.createdAt), timeDelay);
   const busy = isPending || isConfirming;
 
   const act = (functionName: "approveException" | "rejectException" | "executeException") => {
@@ -71,8 +72,9 @@ function ExceptionRow({ id, canAct, canExecute, timeDelay, symbol }: { id: bigin
       </p>
       <p className="text-gray-500">{e.reason}</p>
       <p className="text-gray-500">Approvals: {e.approvalCount.toString()}. Approval may execute immediately if the threshold is met; execution rechecks non-overridable rules.</p>
+      {canExecute && !e.resolved && timeDelay > 0n && e.approvalCount > 0n && <p className="hint">{chainTime === undefined ? "Chain time unavailable; execution readiness cannot be checked." : delayReady ? "The observed chain time has reached the execution delay." : "Waiting for the observed chain time to reach the execution delay."} Execution rechecks the current rules.</p>}
       {(canAct || canExecute) && !e.resolved && (
-        <div className="flex gap-2 pt-1">
+        <div className="actions pt-1">
           {canAct && <><button
             onClick={() => act("approveException")}
             disabled={busy}

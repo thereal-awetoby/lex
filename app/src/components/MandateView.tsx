@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAccount, useReadContract, usePublicClient, useWriteContract } from "wagmi";
 import { useMandateRead, useMandateWrite } from "@/hooks/useMandate";
@@ -25,12 +25,20 @@ import { parseTokenAmount } from "@/lib/tokenAmount";
 import { RelayPayment } from "./RelayPayment";
 
 export function MandateView({initialId, initialTab = "overview"}: {initialId?: bigint; initialTab?: "overview" | "fund"}) {
+  const [revision, setRevision] = useState(0);
+  return <MandateDetails key={revision} initialId={revision === 0 ? initialId : undefined} initialTab={revision === 0 ? initialTab : "overview"} focusOnOpen={revision > 0} onOpenAnother={() => setRevision(n => n + 1)} />;
+}
+
+function MandateDetails({initialId, initialTab, focusOnOpen, onOpenAnother}: {initialId?: bigint; initialTab: "overview" | "fund"; focusOnOpen: boolean; onOpenAnother: () => void}) {
   const net = useNetwork();
-  const isActive = useActiveNetwork();
   const [mandateIdInput, setMandateIdInput] = useState(initialId?.toString() ?? "");
   const [mandateId, setMandateId] = useState<bigint | undefined>(initialId);
   const [openError, setOpenError] = useState("");
-  const { address } = useAccount();
+  const { address, chainId } = useAccount();
+  const wallet = useRef({address, chainId, generation: 0});
+  if (wallet.current.address !== address || wallet.current.chainId !== chainId) {
+    wallet.current = {address, chainId, generation: wallet.current.generation + 1};
+  }
   const client = usePublicClient({chainId: net.chainId});
   const { writeContractAsync } = useWriteContract();
   const logs = useMandateLogs(mandateId);
@@ -38,15 +46,15 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
   const [fundError, setFundError] = useState("");
   const [fundBusy, setFundBusy] = useState(false);
   const [fundHash, setFundHash] = useState<`0x${string}`>();
-  const {data: isApprover} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "approvers", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
-  const {data: isAgent} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "isAgentBound", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
+  const {data: isApprover, refetch: refetchApprover} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "approvers", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
+  const {data: isAgent, refetch: refetchAgent} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "isAgentBound", args: mandateId !== undefined && address ? [mandateId, address] : undefined, query: {enabled: mandateId !== undefined && !!address}});
   const { data, isLoading, refetch } = useMandateRead(mandateId);
   const { writeContract, mandateAddress, mandateAbi, isPending, isConfirming, isSuccess, hash, error: writeError } =
     useMandateWrite();
 
-  const {state: lawState, error: lawError} = useMandateState(mandateId, isSuccess ? hash : undefined);
-  const {data: guardianAddr} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "guardian", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
-  const {data: heartbeatSilence} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "heartbeatMaxSilence", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
+  const {state: lawState, error: lawError, reload: reloadLaw} = useMandateState(mandateId, isSuccess ? hash : undefined);
+  const {data: guardianAddr, refetch: refetchGuardian} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "guardian", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
+  const {data: heartbeatSilence, refetch: refetchHeartbeat} = useReadContract({address: net.mandate, abi: MANDATE_ABI, chainId: net.chainId, functionName: "heartbeatMaxSilence", args: mandateId !== undefined ? [mandateId] : undefined, query: {enabled: mandateId !== undefined}});
   const [capAgent, setCapAgent] = useState("");
   const [capValue, setCapValue] = useState("");
   const [envCategory, setEnvCategory] = useState("compute");
@@ -68,8 +76,13 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
   const [rotateNew, setRotateNew] = useState("");
   const [approverAddr, setApproverAddr] = useState("");
   const [tab, setTab] = useState<"overview" | "activity" | "agents" | "limits" | "fund" | "withdraw" | "exceptions" | "escrow" | "relay">(initialTab);
+  const isActive = useActiveNetwork(tab === "fund");
 
-  useEffect(() => { if (isSuccess) void refetch(); }, [isSuccess, hash, refetch]);
+  useEffect(() => {
+    if (!isSuccess) return;
+    void refetch(); void refetchGuardian(); void refetchHeartbeat();
+    if (address) { void refetchApprover(); void refetchAgent(); }
+  }, [isSuccess, hash, refetch, refetchGuardian, refetchHeartbeat, refetchApprover, refetchAgent, address]);
   const handleLoad = () => {
     if (/^[1-9]\d{0,77}$/.test(mandateIdInput) && BigInt(mandateIdInput) < 2n ** 256n) {
       setOpenError("");
@@ -80,7 +93,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
   };
 
   if (!mandateId || !data || (data as any)[0]?.toLowerCase() === "0x0000000000000000000000000000000000000000") {
-    return <section className="panel-block"><h2 className="h2">Open a mandate</h2><form className="inline-form" onSubmit={e=>{e.preventDefault();handleLoad();}}><div className="field"><label className="field-label" htmlFor="open-mandate">Mandate number</label><input id="open-mandate" className="input" inputMode="numeric" autoComplete="off" value={mandateIdInput} onChange={e=>{setMandateIdInput(e.target.value.trim()); setOpenError("");}} aria-invalid={!!openError} aria-describedby={openError ? "open-mandate-error" : undefined} placeholder="1"/></div><button type="submit" className="btn">Open</button></form>{openError && <p id="open-mandate-error" className="error-text" role="alert">{openError}</p>}{!openError && mandateId !== undefined && <p className="muted">{isLoading?"Reading the mandate…":`Couldn’t read mandate ${mandateId}. Check the number and network.`}</p>}</section>;
+    return <section className="panel-block"><h2 className="h2">Open a mandate</h2><form className="inline-form" onSubmit={e=>{e.preventDefault();handleLoad();}}><div className="field"><label className="field-label" htmlFor="open-mandate">Mandate number</label><input id="open-mandate" className="input" autoFocus={focusOnOpen} inputMode="numeric" autoComplete="off" value={mandateIdInput} onChange={e=>{setMandateIdInput(e.target.value.trim()); setOpenError("");}} aria-invalid={!!openError} aria-describedby={openError ? "open-mandate-error" : undefined} placeholder="1"/></div><button type="submit" className="btn">Open</button></form>{openError && <p id="open-mandate-error" className="error-text" role="alert">{openError}</p>}{!openError && mandateId !== undefined && <p className="muted">{isLoading?"Reading the mandate…":`Couldn’t read mandate ${mandateId}. Check the number and network.`}</p>}</section>;
   }
 
   const [owner, paused, token, balance, policyHash, rules] = data as any;
@@ -92,14 +105,16 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
 
   const handleFund = async () => {
     if (!client || mandateId === undefined || fundBusy) return;
+    if (!address || chainId !== net.chainId) { setFundError("Connect a wallet on the app network before funding."); return; }
+    const walletGeneration = wallet.current.generation;
     setFundBusy(true); setFundError(""); setFundHash(undefined);
     try {
       const tx = await fundInOrder({
         amount: fundAmount,
-        approve: amount => writeContractAsync({chainId: net.chainId, address: token, abi: ERC20_ABI, functionName: "approve", args: [mandateAddress, amount]}),
+        approve: amount => writeContractAsync({account: address, chainId: net.chainId, address: token, abi: ERC20_ABI, functionName: "approve", args: [mandateAddress, amount]}),
         fund: amount => {
-          if (!isActive()) throw new Error("Page changed after approval; funding was not submitted. Check the approval transaction before retrying");
-          return writeContractAsync({chainId: net.chainId, address: mandateAddress, abi: mandateAbi, functionName: "fund", args: [mandateId, amount]});
+          if (!isActive() || wallet.current.generation !== walletGeneration) throw new Error("The view, account or wallet network changed after approval; funding was not submitted. Check the approval transaction before retrying");
+          return writeContractAsync({account: address, chainId: net.chainId, address: mandateAddress, abi: mandateAbi, functionName: "fund", args: [mandateId, amount]});
         },
         wait: hash => client.waitForTransactionReceipt({hash}),
         onStage: setFundStatus,
@@ -107,12 +122,13 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
       });
       setFundHash(tx); setFundStatus("Funding confirmed."); void refetch();
     } catch (e: any) {
-      setFundStatus(""); setFundError(`${e?.shortMessage || e?.message || "Funding failed"}. If a transaction was submitted, check it before retrying.`);
+      setFundStatus(""); setFundError(`${e?.shortMessage || e?.message || "Funding failed"}. If a transaction was submitted, check it and any remaining token allowance before retrying.`);
     } finally { setFundBusy(false); }
   };
 
   const handleBindAgent = () => {
-    if (!isAddress(agentAddr) || !mandateId) return;
+    if (!isAddress(agentAddr) || !mandateId) { setLimitError("Enter a valid agent address to bind."); return; }
+    setLimitError("");
     writeContract({ chainId: net.chainId,
       address: mandateAddress,
       abi: mandateAbi,
@@ -146,7 +162,8 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
             </button>
           )}
           <Link href={pathOn(net, `/m/${mandateId}`)} className="btn btn-sm btn-quiet">Public page</Link>
-          <button onClick={() => { void refetch(); void logs.reload(); }} className="btn btn-sm btn-quiet">
+          <button type="button" onClick={onOpenAnother} disabled={fundBusy || isPending || isConfirming} className="btn btn-sm btn-quiet">Open another</button>
+          <button onClick={() => { void refetch(); void logs.reload(); void reloadLaw(); void refetchGuardian(); void refetchHeartbeat(); if (address) { void refetchApprover(); void refetchAgent(); } setRuleRefresh(n => n + 1); }} className="btn btn-sm btn-quiet">
             Refresh
           </button>
         </div>
@@ -244,7 +261,6 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
             <p className="text-xs text-gray-500">Adding the first allowlisted address enables allowlisting. Removing all entries does not disable it.</p>
           </div>
           <div className="space-y-2"><p>Rotate agent key (sub-cap and window spending carry over; heartbeat is reset)</p><div className="flex flex-wrap gap-2"><input value={rotateOld} onChange={e=>setRotateOld(e.target.value)} aria-label="Old agent address" placeholder="Old agent 0x..." className="input flex-1"/><input value={rotateNew} onChange={e=>setRotateNew(e.target.value)} aria-label="New agent address" placeholder="New agent 0x..." className="input flex-1"/><button type="button" className="btn btn-sm" disabled={!isAddress(rotateOld)||!isAddress(rotateNew)||isPending||isConfirming} onClick={()=>{if(isAddress(rotateOld)&&isAddress(rotateNew))writeContract({chainId:net.chainId,address:mandateAddress,abi:mandateAbi,functionName:"rotateAgent",args:[mandateId,rotateOld,rotateNew]});}}>Rotate</button></div></div>
-          {limitError && <p className="error-text" role="alert">{limitError}</p>}
           <div className="space-y-2">
             <p className="text-sm text-gray-500">Revoke agent</p>
             <div className="flex gap-2">
@@ -257,7 +273,8 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
               />
               <button
                 onClick={() => {
-                  if (!isAddress(revokeAddr) || !mandateId) return;
+                  if (!isAddress(revokeAddr) || !mandateId) { setLimitError("Enter a valid agent address to revoke."); return; }
+                  setLimitError("");
                   writeContract({ chainId: net.chainId,
                     address: mandateAddress,
                     abi: mandateAbi,
@@ -272,12 +289,13 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
               </button>
             </div>
           </div>
+          {limitError && <p className="error-text" role="alert">{limitError}</p>}
         </div>
       )}
 
       {tab === "limits" && (
         <div className="space-y-6">
-          <LimitsSummary mandateId={mandateId} refreshKey={isSuccess ? hash : undefined} symbol={tokenSymbol} />
+          <LimitsSummary mandateId={mandateId} refreshKey={`${isSuccess ? hash : ""}-${ruleRefresh}`} symbol={tokenSymbol} />
           {isOwner && <div className="space-y-5">
           <LimitRow label={`Agent sub-cap per window in ${tokenSymbol} (0 = off)`} busy={isPending || isConfirming} fields={[
             {value: capAgent, set: setCapAgent, placeholder: "Agent (0x...)"}, {value: capValue, set: setCapValue, placeholder: "Cap"}
@@ -290,7 +308,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
           ]} onSubmit={() => { if (!/^\d{1,78}$/.test(hbSeconds) || BigInt(hbSeconds) >= 2n ** 256n) { setLimitError("Enter a non-negative heartbeat duration within uint256."); return; } setLimitError(""); writeContract({ chainId: net.chainId,address: mandateAddress, abi: mandateAbi, functionName: "setHeartbeatPolicy", args: [mandateId, BigInt(hbSeconds)]}); }} />
           <LimitRow label="Guardian (zero address removes it)" busy={isPending || isConfirming} fields={[
             {value: guardianInput, set: setGuardianInput, placeholder: "Guardian (0x...)"}
-          ]} onSubmit={() => { if (!isAddress(guardianInput)) return; writeContract({ chainId: net.chainId,address: mandateAddress, abi: mandateAbi, functionName: "setGuardian", args: [mandateId, guardianInput]}); }} />
+          ]} onSubmit={() => { if (!isAddress(guardianInput)) { setLimitError("Enter a valid guardian address."); return; } setLimitError(""); writeContract({ chainId: net.chainId,address: mandateAddress, abi: mandateAbi, functionName: "setGuardian", args: [mandateId, guardianInput]}); }} />
           {limitError && <p className="error-text" role="alert">{limitError}</p>}
           </div>}
         </div>
@@ -301,6 +319,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
           <div className="flex gap-2">
             <input
               type="text" inputMode="decimal" aria-label={`Funding amount in ${tokenSymbol}`}
+              disabled={fundBusy}
               value={fundAmount}
               onChange={(e) => setFundAmount(e.target.value)}
               placeholder={`Amount (${tokenSymbol})`}
@@ -317,8 +336,8 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
           <p className="text-xs text-gray-500">
             Two transactions: approve + fund. Funding is submitted only after approval confirms.
           </p>
-          {fundStatus && <p className="text-sm">{fundStatus}</p>}
-          {fundError && <p className="text-sm text-red-700">{fundError}</p>}
+          {fundStatus && <p className="text-sm" role="status">{fundStatus}</p>}
+          {fundError && <p className="text-sm text-red-700" role="alert">{fundError}</p>}
           {fundHash && <a className="text-sm underline" href={`${net.explorerUrl}/tx/${fundHash}`} target="_blank" rel="noopener noreferrer">View latest approval or funding transaction</a>}
         </div>
       )}
@@ -338,7 +357,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
             />
             <button
               onClick={() => {
-                if (!withdrawAmount || !mandateId) return;
+                if (!mandateId) return;
                 let amount: bigint;
                 try { amount = parseTokenAmount(withdrawAmount); setWithdrawError(""); }
                 catch (err) { setWithdrawError(err instanceof Error ? err.message : "Invalid amount."); return; }
@@ -379,7 +398,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
       {writeError && <p className="text-sm text-red-700">{(writeError as any).shortMessage || writeError.message}</p>}
       {isSuccess && hash && (
         <p className="text-sm text-green-600">
-          Done.{" "}
+          Last action confirmed.{" "}
           <a
             href={`${net.explorerUrl}/tx/${hash}`}
             target="_blank"

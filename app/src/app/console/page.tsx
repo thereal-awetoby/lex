@@ -5,6 +5,7 @@ import { CreateMandate } from "@/components/CreateMandate";
 import { MandateView } from "@/components/MandateView";
 import { useNetwork } from "@/hooks/useNetwork";
 import { Shell } from "@/components/Shell";
+import { ActiveViewContext } from "@/hooks/useActiveNetwork";
 export default function ConsolePage() {
   const net = useNetwork();
   const [view, setView] = useState<"create" | "manage">("create");
@@ -44,20 +45,20 @@ export default function ConsolePage() {
         </div>
       </div>
       <div hidden={view !== "create"}>
-        <CreateMandate
+        <ActiveViewContext.Provider value={view === "create"}><CreateMandate
           onCreated={(id) => {
             setOpenId(id);
             setOpenTab("fund");
             setView("manage");
           }}
-        />
+        /></ActiveViewContext.Provider>
       </div>
       <div hidden={view !== "manage"}>
-        <MandateView
+        <ActiveViewContext.Provider value={view === "manage"}><MandateView
           key={openId?.toString() ?? "none"}
           initialId={openId}
           initialTab={openTab}
-        />
+        /></ActiveViewContext.Provider>
       </div>
       </>}
     </Shell>

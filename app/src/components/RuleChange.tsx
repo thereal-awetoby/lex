@@ -4,6 +4,7 @@ import { useAccount, useBlock, usePublicClient, useReadContract } from "wagmi";
 import { MANDATE_ABI } from "@lex/sdk";
 import { useNetwork } from "@/hooks/useNetwork";
 import { useActiveNetwork } from "@/hooks/useActiveNetwork";
+import { useWalletScope } from "@/hooks/useWalletScope";
 import { useMandateWrite } from "@/hooks/useMandate";
 import { Statute } from "./Statute";
 import { describeActiveWindow, draftFromRules, parseDraft, ruleChanges, type RuleValues } from "@/lib/ruleDraft";
@@ -29,6 +30,7 @@ export function RuleEditor({id,current,onClose,onConfirmed,symbol="tokens"}: {id
  const net = useNetwork();
  const {address} = useAccount();
  const isActive = useActiveNetwork();
+ const isSameWallet = useWalletScope();
  const [draft,setDraft]=useState(()=>draftFromRules(current)); const [checkError,setCheckError]=useState(""); const [checking,setChecking]=useState(false); const client=usePublicClient({chainId:net.chainId});
  const currentDraft=useRef(draft); currentDraft.current=draft;
  const currentAccount=useRef(address); currentAccount.current=address;
@@ -40,8 +42,8 @@ export function RuleEditor({id,current,onClose,onConfirmed,symbol="tokens"}: {id
  try { const blockNumber=await client.getBlockNumber(); const [latest,pending] = await Promise.all([client.readContract({blockNumber,address:net.mandate,abi:MANDATE_ABI,functionName:"getMandate",args:[id]}),client.readContract({blockNumber,address:net.mandate,abi:MANDATE_ABI,functionName:"getPendingRuleChange",args:[id]})]);
  if(ruleChanges(current,latest[5] as RuleValues).length) throw new Error("Rules changed while editing. Close and refresh before retrying.");
  if(pending[0]) throw new Error("A proposal is already pending. Cancel or execute it first.");
- if(currentDraft.current !== draft || currentAccount.current !== address) throw new Error("The draft or connected account changed while checking the rules. Review and submit again.");
- if (!isActive()) return;
+ if(currentDraft.current !== draft || currentAccount.current !== address || !isSameWallet()) throw new Error("The draft or connected account changed while checking the rules. Review and submit again.");
+ if (!isActive()) throw new Error("The view changed while checking the rules. Review and submit again.");
  writeContract({chainId:net.chainId,address:net.mandate,abi:MANDATE_ABI,functionName:"proposeRules",args:[id,parsed.rules as any]});
  }catch(err:any){setCheckError(err?.shortMessage||err?.message||"Could not check current rules");} finally {setChecking(false);} };
  return <form onSubmit={submit} className="panel-block console-form"><h2 className="h2">Change the rules</h2><p className="hint">All fields are included. The current timelock applies. Rules can change before mining; verify the transaction afterward.</p><RuleInputs draft={draft} set={(key,value)=>setDraft(d=>({...d,[key]:value}))} symbol={symbol} idPrefix={`edit-${id}`}/>{parsed.errors.length>0 && <ul className="notice is-refuse error-list">{parsed.errors.map(e=><li key={e}>{e}</li>)}</ul>}{parsed.rules && <><h3 className="h3">Rule preview</h3><p className="hint">Separately managed controls are not included in this draft.</p><Statute law={{rules:parsed.rules as any,symbol}} compact /></>}<h3 className="h3">Exact changes</h3>{changes.length ? <ol className="change-list">{changes.map(c=><li key={c.key}><span className="change-label">{c.label}</span><del>{c.fromText}</del> → <ins>{c.toText}</ins></li>)}</ol> : <p className="muted">No changes.</p>}{parsed.rules && changes.some(c=>c.key === "activeWindowStart" || c.key === "activeWindowEnd") && <p>Active hours as a whole: {describeActiveWindow(current.activeWindowStart,current.activeWindowEnd)} → {describeActiveWindow(parsed.rules.activeWindowStart,parsed.rules.activeWindowEnd)}.</p>}<div className="actions"><button className="btn btn-sm" disabled={!client||!parsed.rules||!changes.length||checking||isPending||isConfirming}>{checking?"Checking the current rules…":isPending?"Confirm in your wallet…":isConfirming?"Waiting for the transaction…":"Propose rules"}</button><button type="button" className="btn btn-sm btn-quiet" disabled={checking||isPending||isConfirming} onClick={onClose}>Close editor</button></div>{(checkError||error) && <p className="notice is-refuse">{checkError||(error as any)?.shortMessage||error?.message}</p>}{isSuccess && <p role="status">Transaction confirmed. Check whether the rules were applied or queued.</p>}</form>;
