@@ -91,9 +91,16 @@ export function ConnectWallet() {
         </button>
       ) : !onAppChain ? (
         <div className="wallet-split">
-          <button type="button" className="wallet-button is-wrong wallet-switch" disabled={switching} onClick={switchNetwork}>
+          <button
+            type="button"
+            className="wallet-button is-wrong wallet-switch"
+            disabled={switching}
+            onClick={switchNetwork}
+            title={`Switch your wallet to ${net.chain.name}`}
+            aria-label={switching ? "Switching networks" : `Switch your wallet to ${net.chain.name}`}
+          >
             <span className="wallet-dot" aria-hidden="true" />
-            {switching ? "Switching…" : `Switch to ${net.chain.name}`}
+            {switching ? "Switching…" : `Switch to ${net.label}`}
           </button>
           <button type="button" ref={trigger} className="wallet-menu-button is-wrong" aria-label="Wallet options" aria-expanded={open} aria-controls="wallet-pop" onClick={() => setOpen(value => !value)}>
             <Caret />
