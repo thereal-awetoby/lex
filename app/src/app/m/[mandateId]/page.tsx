@@ -248,7 +248,7 @@ function PaymentCheck({
             <DecisionMark decision={1} />{" "}
             {why?.section ? (
               <>
-                <a href={`#s${why.section}`}>§{why.section}</a>:{" "}
+                <a href={`#s${why.section}`}>Rule {why.section}</a>:{" "}
               </>
             ) : null}
             {why?.text}. <span className="code">{why?.code}</span>

@@ -143,7 +143,7 @@ export default function ReceiptPage() {
               {why.section ? (
                 <>
                   <Link href={pathOn(net, `/m/${r.mandateId}#s${why.section}`)}>
-                    §{why.section}
+                    Rule {why.section}
                   </Link>
                   :{" "}
                 </>

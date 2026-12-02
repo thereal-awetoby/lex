@@ -12,6 +12,14 @@ for (const width of [320, 375, 768, 1440]) {
     await page.locator(".sim-head").scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", {name: "Stop walkthrough"})).toBeVisible();
     const board = page.locator(".sim");
+    await expect(board.getByText("Rule 10", {exact:true})).toBeVisible();
+    await expect(board).not.toContainText("§");
+    const layout = await board.locator(".sim-clause").nth(3).evaluate(row => {
+      const label = row.querySelector(".clause-n")!.getBoundingClientRect();
+      const text = row.querySelector(".sim-clause-text")!.getBoundingClientRect();
+      return {labelRight:label.right, labelBottom:label.bottom, textLeft:text.left, textTop:text.top};
+    });
+    expect(layout.labelRight <= layout.textLeft || layout.labelBottom <= layout.textTop).toBeTruthy();
     await board.getByRole("button", {name: "1.50 data"}).click();
     await expect(board.locator(".sim-verdict")).toHaveText("Refused");
     await expect(board.getByRole("button", {name: "Replay walkthrough"})).toBeVisible();
@@ -21,6 +29,7 @@ for (const width of [320, 375, 768, 1440]) {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
     await page.goto("/testnet/console");
+    await expect(page.getByLabel("Rule 1 Per payment", {exact:true})).toBeVisible();
     await page.getByRole("button", {name: "Open a mandate"}).click();
     await page.getByRole("button", {name: "Open", exact: true}).click();
     await expect(page.locator("#open-mandate-error")).toContainText("Enter a valid mandate number");
@@ -88,7 +97,7 @@ test("receipt details are selectable and keep their highlight", async ({page}) =
 test("a draft survives switching views and its preview is reachable on mobile", async ({page}) => {
   await page.setViewportSize({width:375,height:800});
   await page.goto("/testnet/console");
-  const cap = page.getByLabel("§1 Per payment", {exact:true});
+  const cap = page.getByLabel("Rule 1 Per payment", {exact:true});
   await cap.fill("3.75");
   await page.getByRole("link", {name:/View rule preview/}).click();
   await expect(page.locator("#mandate-preview")).toContainText("3.75 USDT");

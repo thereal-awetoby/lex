@@ -65,7 +65,7 @@ export function RuleSeal({
       <div className="rs-controls">
         <div className="rs-control">
           <label htmlFor="rs-per-tx">
-            <span className="clause-n">§1</span> Per payment
+            <span className="clause-n">Rule 1</span> Per payment
           </label>
           <input
             id="rs-per-tx"
@@ -85,7 +85,7 @@ export function RuleSeal({
         </div>
         <div className="rs-control">
           <label htmlFor="rs-rolling">
-            <span className="clause-n">§2</span> Window cap
+            <span className="clause-n">Rule 2</span> Window cap
           </label>
           <input
             id="rs-rolling"
@@ -110,7 +110,7 @@ export function RuleSeal({
             <ol className="rs-changes">
               {changes.map((c) => (
                 <li className="rs-change" key={c.n}>
-                  <span className="clause-n">§{c.n}</span>
+                  <span className="clause-n">Rule {c.n}</span>
                   <div>
                     <p className="clause-title">{c.title}</p>
                     <del className="rs-from">{c.from}</del>
