@@ -58,6 +58,7 @@ for (const width of [320, 768, 1440]) {
     await expect(page.getByText("Enter a positive amount", {exact:false})).toBeVisible();
     await page.getByLabel("Amount (USDT)").fill("1.5");
     await expect(page.getByText("OVER_TX_CAP")).toBeVisible();
+    await expect(page.getByRole("link", {name:"Rule 1",exact:true})).toHaveAttribute("href", "#s1");
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const {violations} = await new AxeBuilder({page}).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(violations).toEqual([]);
@@ -75,6 +76,7 @@ test("receipt distinguishes pending log lookup from no logs and handles large ti
   await page.goto("/testnet/r/2");
   try {
     await expect(page.getByRole("heading", {name:"Refused"})).toBeVisible();
+    await expect(page.getByRole("link", {name:"Rule 1",exact:true})).toHaveAttribute("href", "/testnet/m/1#s1");
     await expect(page.getByText("Looking for the transaction…")).toBeVisible();
     await expect(page.getByText("chain timestamp 8640000000001")).toBeVisible();
     release();

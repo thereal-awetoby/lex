@@ -340,7 +340,7 @@ a:hover {
 }
 .clause {
   display: grid;
-  grid-template-columns: 3.4rem 12rem minmax(0, 1fr);
+  grid-template-columns: 4.5rem 12rem minmax(0, 1fr);
   gap: 4px 20px;
   align-items: baseline;
   padding: 15px 0 16px;
@@ -351,8 +351,9 @@ a:hover {
   background: linear-gradient(90deg, var(--wash), transparent 85%);
 }
 .clause-n {
-  font: 20px var(--serif);
+  font: 16px/1.4 var(--serif);
   color: var(--graphite);
+  white-space: nowrap;
 }
 .clause-title {
   font-weight: 500;
@@ -362,7 +363,7 @@ a:hover {
   max-width: 54ch;
 }
 .statute.is-compact .clause {
-  grid-template-columns: 2.4rem minmax(0, 1fr);
+  grid-template-columns: 4.5rem minmax(0, 1fr);
   gap: 0 12px;
   padding: 9px 0;
 }
@@ -592,7 +593,7 @@ a:hover {
 }
 @media (max-width: 640px) {
   .clause {
-    grid-template-columns: 2.6rem minmax(0, 1fr);
+    grid-template-columns: 4.5rem minmax(0, 1fr);
   }
   .clause-text {
     grid-column: 2;
@@ -842,7 +843,7 @@ a:hover {
 }
 .sim-clause {
   display: grid;
-  grid-template-columns: 2.1rem minmax(0, 1fr) 0.9rem;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 0.9rem;
   gap: 0 8px;
   align-items: baseline;
   padding: 9px 10px;
@@ -1098,7 +1099,7 @@ a:hover {
 }
 .rs-control {
   display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr) 8rem;
+  grid-template-columns: 11rem minmax(0, 1fr) 8rem;
   align-items: center;
   gap: 18px;
 }
@@ -1130,7 +1131,7 @@ a:hover {
 }
 .rs-change {
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
+  grid-template-columns: 4.5rem minmax(0, 1fr);
   gap: 4px 16px;
   align-items: baseline;
 }
@@ -1472,4 +1473,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 640px) {
   .mandate-view .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; gap: 0; }
   .mandate-view .tab { min-width: 0; min-height: 44px; padding: 8px 3px; white-space: normal; text-align: center; }
+}
+
+/* Keep the longer rule labels readable without squeezing the text on small phones. */
+@media (max-width: 420px) {
+  .sim-clause { grid-template-columns: minmax(0, 1fr) 1rem; gap: 3px 8px; }
+  .sim-clause .clause-n { grid-column: 1; font: 600 12px/1.4 var(--sans); }
+  .sim-clause > div { grid-column: 1; grid-row: 2; }
+  .sim-tick { grid-column: 2; grid-row: 1 / 3; align-self: start; }
+  .clause-text, .statute.is-compact .clause-text { grid-column: 1 / -1; }
 }

@@ -320,7 +320,7 @@ export function Simulator() {
               (!current?.done ? (
                 <p className="muted">
                   Checking{" "}
-                  {current?.checking ? `§${current.checking}` : "the mandate"}…
+                  {current?.checking ? `Rule ${current.checking}` : "the mandate"}…
                 </p>
               ) : (
                 <>
@@ -332,7 +332,7 @@ export function Simulator() {
                   <p className="sim-cite">
                     {current.code ? (
                       <>
-                        §{current.section}: {reason(current.code).text}.{" "}
+                        Rule {current.section}: {reason(current.code).text}.{" "}
                         <span className="code">
                           {reason(current.code).code}
                         </span>
@@ -346,8 +346,8 @@ export function Simulator() {
             {step && step.kind !== "pay" && current?.done && (
               <p className="sim-note">
                 {step.kind === "lapse"
-                  ? "§13 now refuses this agent until it checks in."
-                  : "§13 is met again; other rules still apply."}
+                  ? "Rule 13 now refuses this agent until it checks in."
+                  : "Rule 13 is met again; other rules still apply."}
               </p>
             )}
           </div>
@@ -395,7 +395,7 @@ export function Simulator() {
                 key={c.n}
                 className={`sim-clause ${marks[c.n] ? `is-${marks[c.n]}` : ""}`}
               >
-                <span className="clause-n">§{c.n}</span>
+                <span className="clause-n">Rule {c.n}</span>
                 <div>
                   <p className="sim-clause-text">{c.text}</p>
                   {c.n === 2 && (
@@ -446,7 +446,7 @@ export function Simulator() {
                     </p>
                     <p className="small muted">
                       {r.code
-                        ? `§${r.section}: ${reason(r.code).text}`
+                        ? `Rule ${r.section}: ${reason(r.code).text}`
                         : "Within the example rules"}
                     </p>
                   </div>

@@ -28,7 +28,7 @@ const context = { rules, symbol: "USDC.e" };
 test("clauses cite stable reason sections and unknown codes stay unknown", () => {
   assert.equal(CLAUSES.length, 16);
   assert.equal(reason(2).section, 1);
-  assert.equal(citation(5), "§10: counterparty denylisted");
+  assert.equal(citation(5), "Rule 10: counterparty denylisted");
   assert.equal(reason(123).code, "CODE_123");
   assert.equal(decisionKind(123), "unknown");
 });

@@ -243,7 +243,7 @@ export function reason(code: number) {
 }
 export function citation(code: number) {
   const r = reason(code);
-  return r.section ? `§${r.section}: ${r.text}` : r.text;
+  return r.section ? `Rule ${r.section}: ${r.text}` : r.text;
 }
 export type DecisionKind = "allow" | "refuse" | "exception" | "unknown";
 export const decisionKind = (d: number | bigint): DecisionKind =>

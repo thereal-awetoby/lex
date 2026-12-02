@@ -10,7 +10,7 @@ export function Statute({
     <ol className={`statute${compact ? " is-compact" : ""}`}>
       {CLAUSES.map((c) => (
         <li key={c.n} id={compact ? undefined : `s${c.n}`} className="clause">
-          <span className="clause-n">§{c.n}</span>
+          <span className="clause-n">Rule {c.n}</span>
           <span className="clause-title">{c.title}</span>
           <p className="clause-text">{c.text(law)}</p>
         </li>

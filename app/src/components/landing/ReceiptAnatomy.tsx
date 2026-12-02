@@ -60,7 +60,7 @@ export function ReceiptAnatomy({
   const text =
     kind === "refuse"
       ? why.section
-        ? `§${why.section}: ${why.text}.`
+        ? `Rule ${why.section}: ${why.text}.`
         : `${why.text}.`
       : kind === "allow"
         ? "Within the rules."
