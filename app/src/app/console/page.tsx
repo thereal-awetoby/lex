@@ -43,7 +43,7 @@ export default function ConsolePage() {
           </button>
         </div>
       </div>
-      {view === "create" ? (
+      <div hidden={view !== "create"}>
         <CreateMandate
           onCreated={(id) => {
             setOpenId(id);
@@ -51,13 +51,14 @@ export default function ConsolePage() {
             setView("manage");
           }}
         />
-      ) : (
+      </div>
+      <div hidden={view !== "manage"}>
         <MandateView
           key={openId?.toString() ?? "none"}
           initialId={openId}
           initialTab={openTab}
         />
-      )}
+      </div>
       </>}
     </Shell>
   );

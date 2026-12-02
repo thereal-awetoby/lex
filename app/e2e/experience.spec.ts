@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { MANDATE_ABI } from "@lex/sdk";
-import { decodeFunctionData, encodeFunctionResult, zeroAddress } from "viem";
+import { decodeFunctionData, encodeFunctionResult, encodeEventTopics, encodeAbiParameters, parseAbiItem, parseAbiParameters, zeroAddress } from "viem";
 
 for (const width of [320, 375, 768, 1440]) {
   test(`landing and console work at ${width}px`, async ({ page }) => {
@@ -69,16 +69,50 @@ test("landing and create form pass automated accessibility checks", async ({page
   }
 });
 
-test("receipt explanations remain highlighted while the button has focus", async ({page}) => {
+test("receipt details are selectable and keep their highlight", async ({page}) => {
+  await page.setViewportSize({width:375,height:800});
   await page.goto("/testnet");
-  const control = page.getByRole("button", {name: "Highlight the verdict on the receipt"});
-  await control.scrollIntoViewIfNeeded();
-  await control.focus();
-  await expect(page.locator(".anatomy-card")).toHaveClass(/show-verdict/);
-  await page.mouse.move(0, 0);
-  await expect(page.locator(".anatomy-card")).toHaveClass(/show-verdict/);
+  const verdict = page.getByRole("button", {name:"Verdict", exact:true});
+  const code = page.getByRole("button", {name:"Reason code", exact:true});
+  await expect(verdict).toHaveAttribute("aria-pressed", "true");
+  await code.focus();
+  await page.keyboard.press("Enter");
+  await expect(code).toHaveAttribute("aria-pressed", "true");
+  await expect(verdict).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".anatomy-card")).toHaveClass(/show-code/);
+  await expect(page.locator(".part-detail")).toContainText("reason code helps");
   await page.keyboard.press("Tab");
-  await expect(page.locator(".anatomy-card")).not.toHaveClass(/show-verdict/);
+  await expect(page.locator(".anatomy-card")).toHaveClass(/show-code/);
+});
+
+test("a draft survives switching views and its preview is reachable on mobile", async ({page}) => {
+  await page.setViewportSize({width:375,height:800});
+  await page.goto("/testnet/console");
+  const cap = page.getByLabel("§1 Per payment", {exact:true});
+  await cap.fill("3.75");
+  await page.getByRole("link", {name:/View rule preview/}).click();
+  await expect(page.locator("#mandate-preview")).toContainText("3.75 USDT");
+  await page.getByRole("link", {name:/Back to form/}).click();
+  await page.getByRole("button", {name:"Open a mandate"}).click();
+  await page.getByLabel("Mandate number").fill("42");
+  await page.getByRole("button", {name:"New mandate"}).click();
+  await expect(cap).toHaveValue("3.75");
+  await expect(page.locator("#mandate-preview")).toContainText("3.75 USDT");
+  await page.getByRole("button", {name:"Open a mandate"}).click();
+  await expect(page.getByLabel("Mandate number")).toHaveValue("42");
+});
+
+test("keyboard users can skip navigation and sliders expose real values", async ({page}) => {
+  await page.goto("/testnet");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", {name:"Skip to main content"});
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main-content")).toBeFocused();
+  const slider = page.locator("#rs-per-tx");
+  await expect(slider).toHaveAttribute("aria-valuetext", "1.00 USDT");
+  await slider.fill("40");
+  await expect(slider).toHaveAttribute("aria-valuetext", "0.80 USDT");
 });
 
 test("a missing wallet gives a dismissible error and returns focus", async ({page}) => {
@@ -97,6 +131,9 @@ test("owner can retry a mandate read and navigate the management sections", asyn
   const owner = "0x1234567890123456789012345678901234567890" as const;
   const rules = {perTxCap:1000000n,rollingWindowCap:5000000n,rollingWindowDuration:86400n,perCounterpartyCap:0n,perCategoryCap:0n,cooldownSeconds:0n,activeWindowStart:0n,activeWindowEnd:0n,minCounterpartyTier:0n,absoluteCeiling:2000000n,exceptionMode:0,preferredRail:0,exceptionApprovalThreshold:0,exceptionTimeDelay:0n,timelockForRuleChange:0n};
   let reads = 0;
+  const event = parseAbiItem("event SpendDecision(uint256 indexed mandateId, uint256 indexed receiptId, uint8 decision, uint16 reasonCode, uint256 amount, address counterparty, bytes32 category)");
+  const topics = encodeEventTopics({abi:[event], eventName:"SpendDecision", args:{mandateId:1n,receiptId:2n}});
+  const spendLog = {address:"0x1111111111111111111111111111111111111111", topics, data:encodeAbiParameters(parseAbiParameters("uint8,uint16,uint256,address,bytes32"),[1,2,1500000n,owner,`0x${"00".repeat(32)}`]), blockNumber:"0x10", blockHash:`0x${"22".repeat(32)}`, transactionHash:`0x${"11".repeat(32)}`, transactionIndex:"0x0", logIndex:"0x0", removed:false};
   await page.addInitScript((wallet) => {
     const listeners:Record<string, Function[]> = {};
     (window as any).ethereum = {
@@ -117,7 +154,7 @@ test("owner can retry a mandate read and navigate the management sections", asyn
       let result:any = "0x";
       if (item.method === "eth_chainId") result = "0x85";
       else if (item.method === "eth_blockNumber") result = "0x10";
-      else if (item.method === "eth_getLogs") result = [];
+      else if (item.method === "eth_getLogs") result = item.params[0].topics?.[0] === topics[0] ? [spendLog] : [];
       else if (item.method === "eth_getBlockByNumber") result = {number:"0x10",timestamp:"0x6553f100",hash:`0x${"11".repeat(32)}`,parentHash:`0x${"22".repeat(32)}`,transactions:[],gasLimit:"0x1000000",gasUsed:"0x0",baseFeePerGas:"0x1"};
       else if (item.method === "eth_call") {
         try {
@@ -145,6 +182,12 @@ test("owner can retry a mandate read and navigate the management sections", asyn
   await expect(page.getByText("Couldn’t read mandate 1.", {exact:false})).toBeVisible();
   await page.getByRole("button", {name:"Open",exact:true}).click();
   await expect(page.getByRole("heading", {name:"Mandate 1",exact:true})).toBeVisible();
+  await page.getByRole("button", {name:"Activity",exact:true}).click();
+  const entry = page.locator(".docket-row");
+  await expect(entry).toContainText("Receipt");
+  await expect(entry).toContainText("1.50 USDT");
+  await expect(entry).toContainText("Transaction");
+  await expect(entry.getByRole("link", {name:"Open receipt 2"})).toBeVisible();
   await page.getByRole("button", {name:"Withdraw",exact:true}).click();
   await page.getByLabel(/Withdrawal amount/).fill("0.0000001");
   await page.getByRole("button", {name:"Withdraw",exact:true}).last().click();

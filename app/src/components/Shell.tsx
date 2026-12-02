@@ -17,6 +17,7 @@ export function Shell({
   const switchTo = current === "console" ? "/console" : "/";
   return (
     <div className="shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className={`site-header container${actions ? "" : " no-actions"}`}>
         <Link href={pathOn(net, "/")} className="wordmark">
           <span className="wordmark-name">Lex</span>
@@ -57,7 +58,7 @@ export function Shell({
         </nav>
         {actions && <div className="site-actions">{actions}</div>}
       </header>
-      <main className="page container">{children}</main>
+      <main id="main-content" className="page container" tabIndex={-1}>{children}</main>
       <footer className="site-footer">
         <div className="container site-footer-inner">
           <span>

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React, {useState} from "react";
 import {act, create, type ReactTestRenderer} from "react-test-renderer";
+import {renderToStaticMarkup} from "react-dom/server";
+import {ActivityFeed} from "../src/components/ActivityFeed";
 import {Simulator} from "../src/components/landing/Simulator";
 import {DurationInput, RuleInputs} from "../src/components/RuleInputs";
 import {draftFromRules} from "../src/lib/ruleDraft";
@@ -100,4 +102,15 @@ test("UTC inputs display midnight explicitly and preserve seconds",()=>{
  act(()=>start.props.onChange({target:{value:"01:00:01"}}));
  assert.deepEqual(changes,[["activeWindowStart","3601"]]);
  act(()=>r.unmount());
+});
+
+
+test("activity entries label each value, including their links", () => {
+  const decision = {receiptId:1n, decision:1, reasonCode:2, amount:1500000n, counterparty:"0x1234567890123456789012345678901234567890" as const, category:`0x${"00".repeat(32)}` as `0x${string}`, txHash:`0x${"11".repeat(32)}` as `0x${string}`, blockNumber:1n};
+  const html = renderToStaticMarkup(<ActivityFeed decisions={[decision]} loading={false} symbol="USDT"/>);
+  const labels = [...html.matchAll(/class="docket-label">([^<]+)</g)].map(match => match[1]);
+  assert.deepEqual(labels, ["Receipt", "Decision", "Amount", "To", "Why", "Transaction"]);
+  assert.match(html, /1.50 USDT/);
+  assert.match(html, /href="\/r\/1"/);
+  assert.match(html, /\/tx\/0x/);
 });

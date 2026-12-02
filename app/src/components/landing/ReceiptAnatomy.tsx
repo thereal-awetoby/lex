@@ -11,26 +11,31 @@ const PARTS = [
   {
     id: "verdict",
     title: "The verdict",
+    label: "Verdict",
     text: "Allowed, refused, or paid under an approved exception.",
   },
   {
     id: "section",
     title: "The section",
+    label: "Section",
     text: "A refusal can name the rule it broke on the mandate’s page.",
   },
   {
     id: "code",
     title: "The reason code",
+    label: "Reason code",
     text: "The contract’s reason code helps agents and scripts understand the decision.",
   },
   {
     id: "seal",
     title: "The seal",
+    label: "Seal",
     text: "Drawn from the policy hash recorded on this receipt.",
   },
   {
     id: "tx",
     title: "The transaction",
+    label: "Transaction",
     text: "The receipt is recorded in the transaction that made the decision.",
   },
 ] as const;
@@ -48,9 +53,8 @@ export function ReceiptAnatomy({
 }) {
   const net = useNetwork(),
     { ref, inView } = useInView<HTMLDivElement>(0.3);
-  const [hovered, setHovered] = useState<Part>();
-  const [focused, setFocused] = useState<Part>();
-  const active = hovered ?? focused;
+  const [active, setActive] = useState<Part>("verdict");
+  const selected = PARTS.find((part) => part.id === active)!;
   const kind = decisionKind(decision?.decision ?? 1),
     why = reason(decision?.reasonCode ?? 2);
   const text =
@@ -75,21 +79,30 @@ export function ReceiptAnatomy({
           revert may not produce one.
         </p>
       </div>
-      <dl className="parts">
-        {PARTS.map((p) => (
-          <div
-            key={p.id}
-            className={`part${active === p.id ? " is-active" : ""}`}
-            onMouseEnter={() => setHovered(p.id)}
-            onMouseLeave={() => setHovered(undefined)}
-          >
-            <dt><button type="button" className="part-button" onFocus={() => setFocused(p.id)} onBlur={() => setFocused(undefined)} onClick={() => setFocused(p.id)} aria-label={`Highlight ${p.title.toLowerCase()} on the receipt`}>{p.title}</button></dt>
-            <dd>{p.text}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="parts">
+        <p className="parts-prompt" id="receipt-parts-label">Explore the receipt</p>
+        <div className="parts-controls" role="group" aria-labelledby="receipt-parts-label">
+          {PARTS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="part-button"
+              aria-pressed={active === p.id}
+              aria-controls="receipt-example"
+              onClick={() => setActive(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div className="part-detail" aria-live="polite" aria-atomic="true">
+          <p className="part-detail-title">{selected.title}</p>
+          <p>{selected.text}</p>
+        </div>
+      </div>
       <div
         ref={ref}
+        id="receipt-example"
         className={`anatomy-card${active ? ` show-${active}` : ""}`}
       >
         <p className="doc-kicker">

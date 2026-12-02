@@ -73,6 +73,7 @@ export function RuleSeal({
             min="0"
             max="100"
             value={slider(perTx, perMax)}
+            aria-valuetext={label(perTx)}
             onChange={(e) => {
               setPerTx((perMax * BigInt(e.target.value)) / 100n);
               setTouched(true);
@@ -92,6 +93,7 @@ export function RuleSeal({
             min="0"
             max="100"
             value={slider(rolling, rollMax)}
+            aria-valuetext={label(rolling)}
             onChange={(e) => {
               setRolling((rollMax * BigInt(e.target.value)) / 100n);
               setTouched(true);
