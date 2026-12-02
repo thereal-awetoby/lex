@@ -77,7 +77,7 @@ test("automatic walkthrough stops offscreen and resumes only until the visitor t
  let r!:ReactTestRenderer;
  try {
   await act(async()=>{r=create(<Simulator/>,{createNodeMock:element=>({name:element.props.className})});});
-  await act(async()=>{observers["sim"]([{isIntersecting:true}]); observers["sim-head"]([{isIntersecting:true}]); await sleep(600);});
+  await act(async()=>{observers["sim"]([{isIntersecting:true}]); observers["sim-head"]([{isIntersecting:true, intersectionRatio:1}]); await sleep(600);});
   assert.ok(button(r,"Stop walkthrough"));
   await act(async()=>{observers["sim"]([{isIntersecting:false}]);});
   assert.ok(button(r,"Replay walkthrough"));

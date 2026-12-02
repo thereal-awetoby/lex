@@ -750,7 +750,7 @@ a:hover {
 }
 .sim-head > div { display: grid; gap: 5px; min-width: 0; }
 .sim-eyebrow { color: var(--graphite); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.sim-playback { min-height: 44px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.sim-playback { min-height: 44px; min-width: 160px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .sim-playback:hover { border-color: var(--ink); background: var(--wash); }
 .chip.is-current { border-color: var(--ink); background: var(--wash); }
 .sim-grid {
