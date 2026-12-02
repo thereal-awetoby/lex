@@ -12,3 +12,7 @@ contracts/lib/
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Browser test output
+playwright-report/
+test-results/

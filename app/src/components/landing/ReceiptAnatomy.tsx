@@ -48,7 +48,9 @@ export function ReceiptAnatomy({
 }) {
   const net = useNetwork(),
     { ref, inView } = useInView<HTMLDivElement>(0.3);
-  const [active, setActive] = useState<Part>();
+  const [hovered, setHovered] = useState<Part>();
+  const [focused, setFocused] = useState<Part>();
+  const active = hovered ?? focused;
   const kind = decisionKind(decision?.decision ?? 1),
     why = reason(decision?.reasonCode ?? 2);
   const text =
@@ -78,10 +80,10 @@ export function ReceiptAnatomy({
           <div
             key={p.id}
             className={`part${active === p.id ? " is-active" : ""}`}
-            onMouseEnter={() => setActive(p.id)}
-            onMouseLeave={() => setActive(undefined)}
+            onMouseEnter={() => setHovered(p.id)}
+            onMouseLeave={() => setHovered(undefined)}
           >
-            <dt><button type="button" className="part-button" onFocus={() => setActive(p.id)} onBlur={() => setActive(undefined)} onClick={() => setActive(p.id)}>{p.title}</button></dt>
+            <dt><button type="button" className="part-button" onFocus={() => setFocused(p.id)} onBlur={() => setFocused(undefined)} onClick={() => setFocused(p.id)} aria-label={`Highlight ${p.title.toLowerCase()} on the receipt`}>{p.title}</button></dt>
             <dd>{p.text}</dd>
           </div>
         ))}

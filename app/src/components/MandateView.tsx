@@ -73,7 +73,9 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
   const handleLoad = () => {
     if (/^[1-9]\d{0,77}$/.test(mandateIdInput) && BigInt(mandateIdInput) < 2n ** 256n) {
       setOpenError("");
-      setMandateId(BigInt(mandateIdInput));
+      const nextId = BigInt(mandateIdInput);
+      if (nextId === mandateId) void refetch();
+      else setMandateId(nextId);
     } else setOpenError("Enter a valid mandate number greater than zero.");
   };
 
