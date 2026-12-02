@@ -42,17 +42,16 @@ export function ActivityFeed({
       <ol>
         {(limit ? decisions.slice(0, limit) : decisions).map((d) => (
           <li key={d.receiptId.toString()} className="docket-row">
-            <Link className="docket-receipt" href={pathOn(net, `/r/${d.receiptId}`)}>
-              #{d.receiptId.toString()}
-            </Link>
-            <DecisionMark decision={d.decision} />
-            <span className="num">
-              {fmtAmount(d.amount)} {symbol}
-            </span>
-            <span className="hex is-short" title={d.counterparty}>
-              {shortHex(d.counterparty)}
-            </span>
-            <span className="docket-cite">
+            <div className="docket-field">
+              <span className="docket-label">Receipt</span>
+              <Link className="docket-receipt" href={pathOn(net, `/r/${d.receiptId}`)} aria-label={`Open receipt ${d.receiptId}`}>
+                #{d.receiptId.toString()}
+              </Link>
+            </div>
+            <div className="docket-field"><span className="docket-label">Decision</span><DecisionMark decision={d.decision} /></div>
+            <div className="docket-field"><span className="docket-label">Amount</span><span className="num">{fmtAmount(d.amount)} {symbol}</span></div>
+            <div className="docket-field"><span className="docket-label">To</span><span className="hex is-short" title={d.counterparty}>{shortHex(d.counterparty)}</span></div>
+            <div className="docket-field"><span className="docket-label">Why</span><span className="docket-cite">
               {d.decision === 0
                 ? "Within the rules"
                 : d.decision === 2
@@ -60,15 +59,18 @@ export function ActivityFeed({
                   : d.decision === 1
                     ? citation(d.reasonCode)
                     : "Unknown decision"}
-            </span>
-            <a
-              className="docket-tx hex is-short"
-              href={`${net.explorerUrl}/tx/${d.txHash}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {shortHex(d.txHash)}
-            </a>
+            </span></div>
+            <div className="docket-field"><span className="docket-label">Transaction</span>
+              <a
+                className="docket-tx hex is-short"
+                aria-label={`View transaction ${d.txHash} on the explorer`}
+                href={`${net.explorerUrl}/tx/${d.txHash}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {shortHex(d.txHash)}
+              </a>
+            </div>
           </li>
         ))}
       </ol>

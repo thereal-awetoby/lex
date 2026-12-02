@@ -444,6 +444,19 @@ a:hover {
   padding: 13px 0;
   border-bottom: 1px solid var(--rule);
 }
+.docket-field { min-width: 0; overflow-wrap: anywhere; }
+.docket-field:last-child { text-align: right; }
+.docket-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .docket-receipt {
   font: 19px var(--serif);
 }
@@ -541,7 +554,22 @@ a:hover {
   }
   .docket-row {
     grid-template-columns: 1fr 1fr;
-    gap: 6px 14px;
+    gap: 14px 20px;
+    padding: 18px 0;
+  }
+  .docket-field { display: grid; gap: 3px; align-content: start; }
+  .docket-field:last-child { text-align: left; }
+  .docket-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    color: var(--graphite);
+    font-size: 12px;
+    font-weight: 600;
   }
   .hero,
   .doc-head {
@@ -941,6 +969,7 @@ a:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas: "copy card" "parts card";
+  grid-template-rows: auto 1fr;
   gap: 0 56px;
   align-items: start;
 }
@@ -960,28 +989,44 @@ a:hover {
 }
 .parts {
   grid-area: parts;
-  display: grid;
-  gap: 2px;
-  margin: 22px -14px 0;
+  margin-top: 28px;
 }
-.part {
-  padding: 11px 14px;
-  border-radius: 8px;
-  transition: background-color 0.18s ease;
-}
-.part dt {
+.parts-prompt {
+  margin-bottom: 10px;
+  color: var(--graphite);
+  font-size: 13px;
   font-weight: 600;
 }
-.part-button { text-align: left; border-radius: 3px; cursor: pointer; }
-@media (max-width: 760px) { .part-button { min-height: 44px; } }
-.part dd {
-  margin: 2px 0 0;
+.parts-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.part-button {
+  min-height: 42px;
+  padding: 8px 13px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.part-button:hover { border-color: var(--ink); }
+.part-button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper-raised);
+}
+.part-detail {
+  min-height: 104px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-left: 2px solid var(--seal);
+  background: var(--wash);
   color: var(--graphite);
 }
-.part:hover,
-.part.is-active {
-  background: var(--wash);
-}
+.part-detail-title { color: var(--ink); font-weight: 600; margin-bottom: 4px; }
 .anatomy-verdict {
   margin-top: 8px;
   font-family: var(--serif);
@@ -1241,7 +1286,8 @@ a:hover {
   }
   .anatomy {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "copy" "card" "parts";
+    grid-template-areas: "copy" "parts" "card";
+    grid-template-rows: auto;
   }
   .anatomy-card {
     margin-top: 24px;
@@ -1329,7 +1375,6 @@ a:hover {
     animation: none;
   }
   .sim-clause,
-  .part,
   .anatomy-card [data-part] {
     transition: none;
   }
@@ -1390,3 +1435,29 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .btn, .chip, .sim-playback { transition: none; }
 }
+
+/* Wayfinding and form navigation */
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 8px;
+  left: 8px;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: var(--paper-raised);
+  border-radius: 6px;
+  transform: translateY(-150%);
+}
+.skip-link:focus { transform: translateY(0); }
+.create-form-head, .draft-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  scroll-margin-top: 20px;
+}
+.preview-link { font-size: 14px; font-weight: 600; text-decoration: underline; }
+.draft { scroll-margin-top: 20px; }
+@media (min-width: 1021px) { .create-form-head .preview-link, .draft-head .preview-link { display: none; } }
+@media (max-width: 760px) { .part-button { min-height: 44px; } .preview-link { padding-block: 10px; } }
