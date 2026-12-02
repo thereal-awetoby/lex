@@ -29,6 +29,7 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
   const isActive = useActiveNetwork();
   const [mandateIdInput, setMandateIdInput] = useState(initialId?.toString() ?? "");
   const [mandateId, setMandateId] = useState<bigint | undefined>(initialId);
+  const [openError, setOpenError] = useState("");
   const { address } = useAccount();
   const client = usePublicClient({chainId: net.chainId});
   const { writeContractAsync } = useWriteContract();
@@ -70,11 +71,14 @@ export function MandateView({initialId, initialTab = "overview"}: {initialId?: b
 
   useEffect(() => { if (isSuccess) void refetch(); }, [isSuccess, hash, refetch]);
   const handleLoad = () => {
-    if (/^[1-9]\d{0,77}$/.test(mandateIdInput) && BigInt(mandateIdInput) < 2n ** 256n) setMandateId(BigInt(mandateIdInput));
+    if (/^[1-9]\d{0,77}$/.test(mandateIdInput) && BigInt(mandateIdInput) < 2n ** 256n) {
+      setOpenError("");
+      setMandateId(BigInt(mandateIdInput));
+    } else setOpenError("Enter a valid mandate number greater than zero.");
   };
 
   if (!mandateId || !data || (data as any)[0]?.toLowerCase() === "0x0000000000000000000000000000000000000000") {
-    return <section className="panel-block"><h2 className="h2">Open a mandate</h2><form className="inline-form" onSubmit={e=>{e.preventDefault();handleLoad();}}><div className="field"><label className="field-label" htmlFor="open-mandate">Mandate number</label><input id="open-mandate" className="input" inputMode="numeric" autoComplete="off" value={mandateIdInput} onChange={e=>setMandateIdInput(e.target.value.trim())} placeholder="1"/></div><button type="submit" className="btn">Open</button></form>{mandateId !== undefined && <p className="muted">{isLoading?"Reading the mandate…":`Couldn’t read mandate ${mandateId}. Check the number and network.`}</p>}</section>;
+    return <section className="panel-block"><h2 className="h2">Open a mandate</h2><form className="inline-form" onSubmit={e=>{e.preventDefault();handleLoad();}}><div className="field"><label className="field-label" htmlFor="open-mandate">Mandate number</label><input id="open-mandate" className="input" inputMode="numeric" autoComplete="off" value={mandateIdInput} onChange={e=>{setMandateIdInput(e.target.value.trim()); setOpenError("");}} aria-invalid={!!openError} aria-describedby={openError ? "open-mandate-error" : undefined} placeholder="1"/></div><button type="submit" className="btn">Open</button></form>{openError && <p id="open-mandate-error" className="error-text" role="alert">{openError}</p>}{!openError && mandateId !== undefined && <p className="muted">{isLoading?"Reading the mandate…":`Couldn’t read mandate ${mandateId}. Check the number and network.`}</p>}</section>;
   }
 
   const [owner, paused, token, balance, policyHash, rules] = data as any;
