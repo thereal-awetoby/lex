@@ -30,9 +30,11 @@ export function Shell({
           <span className="wordmark-sub">Spending mandates for AI agents</span>
         </Link>
         <div className="mobile-nav-toggle">
-          <span className="mobile-network">{net.label}</span>
           <button ref={menuButton} type="button" className="menu-button" aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen(open => !open)}>
-            {menuOpen ? "Close" : "Menu"}<span aria-hidden="true" className="menu-icon">{menuOpen ? "×" : "☰"}</span>
+            <span>Menu</span>
+            <svg aria-hidden="true" className="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              {menuOpen ? <path d="M5 5l14 14M19 5 5 19" /> : <path d="M4 8h16M4 16h16" />}
+            </svg>
           </button>
         </div>
         <nav id="main-navigation" className={`site-nav${menuOpen ? " is-open" : ""}`} aria-label="Main" onClick={event => { if ((event.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
@@ -67,6 +69,7 @@ export function Shell({
           >
             Source
           </a>
+          <p className="mobile-network-context">Network <span>{net.label}</span></p>
         </nav>
         {actions && <div className="site-actions">{actions}</div>}
       </header>

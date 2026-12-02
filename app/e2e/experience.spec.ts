@@ -56,6 +56,7 @@ for (const width of [320, 375, 390, 640]) {
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     await expect(nav.getByRole("link", {name:"Console"})).toBeVisible();
     await expect(nav.getByRole("link", {name:"Source"})).toBeVisible();
+    await expect(nav.locator(".mobile-network-context")).toHaveText(/Network\s*Testnet/);
     await nav.getByRole("link", {name:"Console"}).focus();
     await page.keyboard.press("Escape");
     await expect(nav).toBeHidden();
@@ -168,6 +169,37 @@ test("receipt details are selectable and keep their highlight", async ({page}) =
   await page.keyboard.press("Tab");
   await expect(page.locator(".anatomy-card")).toHaveClass(/show-code/);
 });
+
+for (const width of [320, 375, 390, 640]) {
+  test(`receipt controls are balanced and usable at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:800});
+    await page.goto("/testnet");
+    const controls = page.locator(".parts-controls");
+    await controls.scrollIntoViewIfNeeded();
+    const buttons = controls.getByRole("button");
+    await expect(buttons).toHaveCount(5);
+    const boxes = await buttons.evaluateAll(nodes => nodes.map(node => {
+      const el = node as HTMLElement;
+      const rect = el.getBoundingClientRect();
+      return {left:rect.left, right:rect.right, top:rect.top, height:rect.height, width:rect.width, overflow:el.scrollWidth > el.clientWidth};
+    }));
+    expect(boxes.every(box => box.height >= 44 && !box.overflow)).toBeTruthy();
+    expect(boxes[0].top).toBe(boxes[1].top);
+    expect(boxes[1].top).toBe(boxes[2].top);
+    expect(boxes[3].top).toBe(boxes[4].top);
+    expect(boxes[3].top).toBeGreaterThan(boxes[0].top);
+    expect(Math.abs(boxes[0].width - boxes[2].width)).toBeLessThan(1);
+    expect(Math.abs(boxes[3].width - boxes[4].width)).toBeLessThan(1);
+    for (const label of ["Verdict", "Section", "Reason code", "Seal", "Transaction"]) {
+      const button = controls.getByRole("button", {name:label, exact:true});
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+    }
+    await expect(page.locator(".anatomy-card")).toHaveClass(/show-tx/);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
 
 test("a draft survives switching views and its preview is reachable on mobile", async ({page}) => {
   await page.setViewportSize({width:375,height:800});
