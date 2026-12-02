@@ -5,6 +5,7 @@ import { EXAMPLE_RULES, policyHashOf } from "../src/lib/policySeal.ts";
 import {
   INITIAL_SIM,
   SIM_ORDER,
+  SIM_WALKTHROUGH,
   simReason,
   simSpend,
   simUsed,
@@ -44,6 +45,15 @@ test("successful simulated spends use budget and windows reset, refusals do not 
     simSpend(expired, { amount: 20, category: "data" }).envelope,
     40,
   );
+});
+test("walkthrough demonstrates every displayed rule in order and ends with recovery", () => {
+  assert.deepEqual(SIM_WALKTHROUGH.map(scene => scene.rule), [1, 2, 5, 10, 12, 13, 13]);
+  for (const scene of SIM_WALKTHROUGH.slice(0, -1)) {
+    const failed = SIM_ORDER.find(n => simReason(n, scene.payment, scene.model) !== undefined);
+    assert.equal(failed, scene.rule);
+  }
+  const recovery = SIM_WALKTHROUGH.at(-1)!;
+  assert.equal(decision(recovery.model, recovery.payment), undefined);
 });
 test("policy seal uses mandate id and full ABI-encoded rules tuple", () => {
   // Independent static tuple encoding: Solidity abi.encode(uint256, Rules).

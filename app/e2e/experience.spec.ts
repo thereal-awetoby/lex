@@ -10,7 +10,7 @@ for (const width of [320, 375, 768, 1440]) {
     page.on("pageerror", error => errors.push(error.message));
     await page.goto("/testnet");
     await page.locator(".sim-head").scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", {name: "Stop walkthrough"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Pause walkthrough"})).toBeVisible();
     const board = page.locator(".sim");
     await expect(board.getByText("Rule 10", {exact:true})).toBeVisible();
     await expect(board).not.toContainText("§");
@@ -20,12 +20,12 @@ for (const width of [320, 375, 768, 1440]) {
       return {labelRight:label.right, labelBottom:label.bottom, textLeft:text.left, textTop:text.top};
     });
     expect(layout.labelRight <= layout.textLeft || layout.labelBottom <= layout.textTop).toBeTruthy();
-    await board.getByRole("button", {name: "1.50 data"}).click();
-    await expect(board.locator(".sim-verdict")).toHaveText("Refused");
-    await expect(board.getByRole("button", {name: "Replay walkthrough"})).toBeVisible();
+    await board.getByRole("button", {name: "Pause walkthrough"}).click();
+    await expect(board.getByRole("button", {name: "Resume walkthrough"})).toBeVisible();
     await board.getByRole("button", {name: "Start over"}).click();
-    await expect(board.locator(".sim-request")).toContainText("Choose a payment");
+    await expect(board.locator(".sim-request")).toContainText("1.50 USDT");
     await expect(board.locator(".sim-receipt")).toHaveCount(0);
+    await expect(board.getByRole("button", {name: "1.50 data"})).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
     await page.goto("/testnet/console");
@@ -53,9 +53,9 @@ test("the automatic walkthrough waits until its header is visible", async ({page
     window.scrollTo(0, window.scrollY + head.top - window.innerHeight + 10);
   });
   await page.waitForTimeout(800);
-  await expect(page.getByRole("button", {name: "Replay walkthrough"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Play walkthrough"})).toBeVisible();
   await page.locator(".sim-head").scrollIntoViewIfNeeded();
-  await expect(page.getByRole("button", {name: "Stop walkthrough"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Pause walkthrough"})).toBeVisible();
 });
 
 test("reduced motion leaves playback under the visitor's control", async ({page}) => {
@@ -63,10 +63,31 @@ test("reduced motion leaves playback under the visitor's control", async ({page}
   await page.goto("/testnet");
   await page.locator(".sim-head").scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
-  await expect(page.getByRole("button", {name: "Replay walkthrough"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Play walkthrough"})).toBeVisible();
   await expect(page.locator(".sim-receipt")).toHaveCount(0);
-  await page.getByRole("button", {name: "Replay walkthrough"}).click();
-  await expect(page.locator(".sim-receipt")).toHaveCount(3);
+  await page.getByRole("button", {name: "Play walkthrough"}).click();
+  await expect(page.getByRole("button", {name: "Pause walkthrough"})).toBeVisible();
+  await expect(page.locator(".sim-request")).toContainText("1.50 USDT");
+  await expect(page.locator(".sim-receipt")).toHaveCount(0);
+});
+
+test("walkthrough plays every rule in order, shows recovery, and loops", async ({page}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto("/testnet");
+  const board = page.locator(".sim");
+  await board.locator(".sim-head").scrollIntoViewIfNeeded();
+  for (const [index, rule] of [1, 2, 5, 10, 12, 13].entries()) {
+    await expect(board.locator(".sim-stage .sim-col-title")).toHaveText(`Example ${index + 1} of 7 · Rule ${rule}`, {timeout:10000});
+    await expect(board.locator(".sim-verdict")).toHaveText("Refused", {timeout:8000});
+    await expect(board.locator(".sim-cite")).toContainText(`Rule ${rule}:`);
+    await expect(board.locator(".sim-clause.is-fail .clause-n")).toHaveText(`Rule ${rule}`);
+  }
+  await expect(board.locator(".sim-stage .sim-col-title")).toHaveText("Example 7 of 7 · Rule 13", {timeout:10000});
+  await expect(board.locator(".sim-verdict")).toHaveText("Allowed", {timeout:8000});
+  await expect(board.locator(".sim-receipt")).toHaveCount(3);
+  await expect(board.locator(".sim-stage .sim-col-title")).toHaveText("Example 1 of 7 · Rule 1", {timeout:8000});
+  await expect(board.locator(".sim-receipt")).toHaveCount(0);
 });
 
 test("landing and create form pass automated accessibility checks", async ({page}) => {
