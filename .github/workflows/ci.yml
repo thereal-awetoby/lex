@@ -46,7 +46,7 @@ jobs:
         working-directory: sdk
         run: npm install && npm run build
       - name: Test app helpers
-        run: npm ci && npx tsx --test app/test/*.test.ts
+        run: npm ci && npx tsx --tsconfig app/test/tsconfig.json --test app/test/*.test.ts app/test/*.test.tsx
       - name: Type-check payment CLI
         run: npx tsc --noEmit --strict --target ES2022 --module nodenext --moduleResolution nodenext --allowImportingTsExtensions --skipLibCheck scripts/agent-pay.ts scripts/agent-pay-lib.ts scripts/test/agent-pay.test.ts scripts/test/agent-pay.integration.ts
       - name: Type-check MCP

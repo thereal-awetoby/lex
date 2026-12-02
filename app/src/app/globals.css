@@ -742,12 +742,17 @@ a:hover {
 .sim-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 4px 24px;
-  padding: 16px 24px;
+  gap: 16px 24px;
+  padding: 22px 24px;
   border-bottom: 1px solid var(--rule);
 }
+.sim-head > div { display: grid; gap: 5px; min-width: 0; }
+.sim-eyebrow { color: var(--graphite); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.sim-playback { min-height: 44px; padding: 0 14px; border: 1px solid var(--rule-strong); border-radius: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.sim-playback:hover { border-color: var(--ink); background: var(--wash); }
+.chip.is-current { border-color: var(--ink); background: var(--wash); }
 .sim-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 0.8fr);
@@ -762,6 +767,7 @@ a:hover {
 }
 .sim-stage {
   grid-area: stage;
+  background: #f0f4f0;
   display: grid;
   grid-template-rows: auto 1fr;
   align-content: start;
@@ -966,6 +972,8 @@ a:hover {
 .part dt {
   font-weight: 600;
 }
+.part-button { text-align: left; border-radius: 3px; cursor: pointer; }
+@media (max-width: 760px) { .part-button { min-height: 44px; } }
 .part dd {
   margin: 2px 0 0;
   color: var(--graphite);
@@ -1213,6 +1221,7 @@ a:hover {
   }
   .sim-stage {
     border: 0;
+    border-bottom: 1px solid var(--rule);
   }
   .sim-controls {
     border-top: 1px solid var(--rule);
@@ -1278,8 +1287,16 @@ a:hover {
     font-size: 21px;
   }
   .sim-verdict-area {
-    min-height: 150px;
+    min-height: 112px;
   }
+  .sim-head { padding: 18px; align-items: start; }
+  .sim-playback { width: 100%; }
+  .sim-controls { align-items: stretch; gap: 14px; }
+  .sim-group { width: 100%; }
+  .sim-group-label { display: block; }
+  .sim-reset { width: 100%; }
+  .sim-request { overflow-wrap: anywhere; }
+  .sim-receipt-list { gap: 8px; }
   .closing {
     margin-top: 64px;
     padding-top: 44px;
@@ -1356,3 +1373,20 @@ a:hover {
 @media (max-width: 600px) { .field-grid, .choices, .kv { grid-template-columns: minmax(0, 1fr); } .mv-head .actions { width: 100%; } }
 
 .create-layout form .choice input { min-height: 0; width: auto; background: transparent; }
+
+/* Keep controls steady when labels or wallet states change. */
+button, a { -webkit-tap-highlight-color: transparent; }
+.btn, .chip, .sim-playback { transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
+.btn:active:not(:disabled), .chip:active, .sim-playback:active { background: var(--wash); color: var(--ink); }
+.unit-field .unit { display: flex; align-items: center; }
+@media (max-width: 640px) {
+  .sim-col { padding: 18px; }
+  .sim-verdict { font-size: clamp(46px, 13vw, 64px); }
+  .sim-request .hex { white-space: normal; }
+  .actions .btn { text-align: center; }
+  .mandate-view .flex.gap-2 { flex-wrap: wrap; }
+  .mandate-view .flex.gap-2 > .input { flex: 1 1 12rem; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .chip, .sim-playback { transition: none; }
+}

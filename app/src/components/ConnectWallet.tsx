@@ -85,7 +85,7 @@ export function ConnectWallet() {
   return (
     <div className="wallet" ref={root}>
       {!isConnected || !address ? (
-        <button type="button" ref={trigger} className="wallet-button" disabled={connecting} onClick={connectWallet}>
+        <button type="button" ref={trigger} className="wallet-button" disabled={connecting} onClick={connectWallet} aria-expanded={open} aria-controls="wallet-pop">
           <span className="wallet-dot" aria-hidden="true" />
           {connecting ? "Connecting…" : "Connect wallet"}
         </button>

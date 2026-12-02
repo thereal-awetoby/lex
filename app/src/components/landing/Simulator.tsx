@@ -23,7 +23,7 @@ const clauses = [
   { n: 13, text: "An agent that hasn’t checked in for an hour can’t pay." },
 ];
 type Step =
-  | { kind: "pay"; payment: SimPayment; label: string; auto?: boolean }
+  | { kind: "pay"; payment: SimPayment; label: string }
   | { kind: "lapse" | "checkin"; label: string };
 type Receipt = {
   seq: number;
@@ -64,19 +64,16 @@ const intro: Step[] = [
     kind: "pay",
     payment: { amount: 50, category: "compute" },
     label: "0.50 compute",
-    auto: true,
   },
   {
     kind: "pay",
     payment: { amount: 150, category: "data" },
     label: "1.50 data",
-    auto: true,
   },
   {
     kind: "pay",
     payment: { amount: 10, category: "data", denied: true },
     label: "0.10 denied",
-    auto: true,
   },
 ];
 
@@ -90,18 +87,21 @@ export function Simulator() {
       section?: number;
       done?: boolean;
     }>(),
-    [receipts, setReceipts] = useState<Receipt[]>([]);
+    [receipts, setReceipts] = useState<Receipt[]>([]),
+    [walkthrough, setWalkthrough] = useState<"waiting" | "playing" | "stopped">("waiting");
   const live = useRef(INITIAL_SIM),
     seq = useRef(0),
     generation = useRef(0),
     queue = useRef<Step[]>([]),
     running = useRef(false),
-    auto = useRef(false),
+    autoplay = useRef(false),
+    board = useRef<HTMLElement>(null),
     wake = useRef<() => void>(),
     timer = useRef<ReturnType<typeof setTimeout>>(),
     introTimer = useRef<ReturnType<typeof setTimeout>>(),
     interacted = useRef(false);
-  const { ref, inView } = useInView<HTMLElement>(0);
+  const { ref, inView } = useInView<HTMLDivElement>(0.6);
+  const [visible, setVisible] = useState(true);
   const run = useCallback(async () => {
     if (running.current) return;
     running.current = true;
@@ -116,9 +116,21 @@ export function Simulator() {
         timer.current = setTimeout(done, prefersReducedMotion() ? 0 : ms);
         wake.current = done;
       });
-    while (queue.current.length && generation.current === g) {
+    while (generation.current === g) {
+      if (!queue.current.length) {
+        if (!autoplay.current || prefersReducedMotion()) break;
+        await wait(4000);
+        if (generation.current !== g || !autoplay.current) break;
+        // Each automatic cycle is a fresh example, never a real payment.
+        live.current = INITIAL_SIM;
+        seq.current = 0;
+        setModel(INITIAL_SIM);
+        setMarks({});
+        setCurrent(undefined);
+        setReceipts([]);
+        queue.current = [...intro];
+      }
       const step = queue.current.shift()!;
-      auto.current = step.kind === "pay" && !!step.auto;
       setMarks({});
       setCurrent({ step });
       if (step.kind !== "pay") {
@@ -164,31 +176,26 @@ export function Simulator() {
     }
     if (generation.current === g) {
       running.current = false;
-      auto.current = false;
+      if (autoplay.current) setWalkthrough("stopped");
+      autoplay.current = false;
     }
   }, []);
   const interrupt = () => {
     generation.current++;
     running.current = false;
-    auto.current = false;
+    autoplay.current = false;
     wake.current?.();
   };
+  // A new request takes over immediately instead of being hidden in a queue.
   const enqueue = (step: Step) => {
     interacted.current = true;
     clearTimeout(introTimer.current);
-    queue.current = [
-      ...queue.current.filter((s) => !(s.kind === "pay" && s.auto)),
-      step,
-    ];
-    if (auto.current) interrupt();
-    else if (current?.done) wake.current?.();
+    interrupt();
+    queue.current = [step];
+    setWalkthrough("stopped");
     void run();
   };
-  const reset = () => {
-    interacted.current = true;
-    clearTimeout(introTimer.current);
-    interrupt();
-    queue.current = [];
+  const clearBoard = () => {
     live.current = INITIAL_SIM;
     seq.current = 0;
     setModel(INITIAL_SIM);
@@ -196,42 +203,190 @@ export function Simulator() {
     setCurrent(undefined);
     setReceipts([]);
   };
+  const reset = () => {
+    interacted.current = true;
+    clearTimeout(introTimer.current);
+    interrupt();
+    queue.current = [];
+    clearBoard();
+    setWalkthrough("stopped");
+  };
+  const replay = () => {
+    interacted.current = true;
+    clearTimeout(introTimer.current);
+    interrupt();
+    clearBoard();
+    queue.current = [...intro];
+    autoplay.current = true;
+    setWalkthrough("playing");
+    void run();
+  };
+  const stopWalkthrough = () => {
+    interacted.current = true;
+    clearTimeout(introTimer.current);
+    interrupt();
+    queue.current = [];
+    setMarks({});
+    setCurrent(undefined);
+    setWalkthrough("stopped");
+  };
   useEffect(
     () => () => {
       generation.current++;
+      autoplay.current = false;
       wake.current?.();
     },
     [],
   );
   useEffect(() => {
+    if (!board.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(board.current);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!visible) {
+      if (autoplay.current) {
+        interrupt();
+        queue.current = [];
+        setWalkthrough("stopped");
+      }
+      return;
+    }
     if (
       !inView ||
       prefersReducedMotion() ||
-      seq.current ||
       running.current ||
       interacted.current
     )
       return;
     introTimer.current = setTimeout(() => {
       if (interacted.current) return;
+      live.current = INITIAL_SIM;
+      seq.current = 0;
+      setModel(INITIAL_SIM);
+      setMarks({});
+      setCurrent(undefined);
+      setReceipts([]);
       queue.current = [...intro];
+      autoplay.current = true;
+      setWalkthrough("playing");
       void run();
     }, 500);
     return () => clearTimeout(introTimer.current);
-  }, [inView, run]);
+  }, [inView, visible, run]);
   const step = current?.step;
   return (
-    <section ref={ref} className="sim" aria-labelledby="sim-title">
-      <div className="sim-head">
-        <h2 className="h3" id="sim-title">
-          Try it: ask the agent to pay
-        </h2>
-        <p className="small muted">
-          A simplified simulation with a bound agent and sufficient funds. No
-          transaction is sent.
-        </p>
+    <section ref={board} className="sim" aria-labelledby="sim-title">
+      <div ref={ref} className="sim-head">
+        <div><p className="sim-eyebrow">An interactive example</p>
+          <h2 className="h2" id="sim-title">See the rules in action</h2>
+          <p className="small muted">A looping simulation, not a transaction. The agent is bound and has sufficient funds.</p>
+        </div>
+        <button type="button" className="sim-playback" onClick={walkthrough === "playing" ? stopWalkthrough : replay}>
+          {walkthrough === "playing" ? "Stop walkthrough" : "Replay walkthrough"}
+        </button>
       </div>
       <div className="sim-grid">
+        <div className="sim-col sim-stage">
+          <div>
+            <p className="sim-col-title">
+              {!step ? "Payment request" : step.kind === "pay" ? "The agent asks to" : "Meanwhile"}
+            </p>
+            <p className="sim-request">
+              {!step ? (
+                "Choose a payment to see what happens."
+              ) : step.kind === "pay" ? (
+                <>
+                  pay{" "}
+                  <strong className="num">
+                    {money(step.payment.amount)} USDT
+                  </strong>{" "}
+                  to{" "}
+                  <span className="hex">
+                    {step.payment.denied ? dead : vendor}
+                  </span>{" "}
+                  for {step.payment.category}
+                </>
+              ) : step.kind === "lapse" ? (
+                "Two hours pass with no check-in."
+              ) : (
+                "The agent checks in."
+              )}
+            </p>
+          </div>
+          <div className="sim-verdict-area">
+            {step?.kind === "pay" &&
+              (!current?.done ? (
+                <p className="muted">
+                  Checking{" "}
+                  {current?.checking ? `§${current.checking}` : "the mandate"}…
+                </p>
+              ) : (
+                <>
+                  <p
+                    className={`sim-verdict ${current.code ? "is-refuse" : "is-allow"}`}
+                  >
+                    {current.code ? "Refused" : "Allowed"}
+                  </p>
+                  <p className="sim-cite">
+                    {current.code ? (
+                      <>
+                        §{current.section}: {reason(current.code).text}.{" "}
+                        <span className="code">
+                          {reason(current.code).code}
+                        </span>
+                      </>
+                    ) : (
+                      "Within the example rules. A simulated receipt is recorded."
+                    )}
+                  </p>
+                </>
+              ))}
+            {step && step.kind !== "pay" && current?.done && (
+              <p className="sim-note">
+                {step.kind === "lapse"
+                  ? "§13 now refuses this agent until it checks in."
+                  : "§13 is met again; other rules still apply."}
+              </p>
+            )}
+          </div>
+        </div>
+        <p className="sr-only" role="status" aria-live={walkthrough === "playing" ? "off" : "polite"}>{current?.done ? step?.kind === "pay" ? `${current.code ? "Refused" : "Allowed"}. ${current.code ? reason(current.code).text : "Within the example rules"}.` : step?.label : ""}</p>
+        <div className="sim-controls">
+          <div className="sim-group" role="group" aria-label="Ask to pay">
+            <span className="sim-group-label">Ask to pay</span>
+            {payments.map((p) => (
+              <button type="button" key={p.label} className={`chip${step === p ? " is-current" : ""}`} onClick={() => enqueue(p)}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="sim-group" role="group" aria-label="Time">
+            <span className="sim-group-label">Time</span>
+            <button
+              type="button"
+              className="chip"
+              onClick={() =>
+                enqueue({ kind: "lapse", label: "Two hours pass" })
+              }
+            >
+              Two hours pass
+            </button>
+            <button
+              type="button"
+              className="chip"
+              onClick={() =>
+                enqueue({ kind: "checkin", label: "The agent checks in" })
+              }
+            >
+              The agent checks in
+            </button>
+          </div>
+          <button type="button" className="chip chip-quiet sim-reset" onClick={reset}>
+            Start over
+          </button>
+        </div>
         <div className="sim-col sim-rules">
           <p className="sim-col-title">The example mandate</p>
           <ol className="sim-clauses">
@@ -272,70 +427,6 @@ export function Simulator() {
             ))}
           </ol>
         </div>
-        <div className="sim-col sim-stage">
-          <div aria-live="polite">
-            <p className="sim-col-title">
-              {step?.kind === "pay" ? "The agent asks to" : "Meanwhile"}
-            </p>
-            <p className="sim-request">
-              {!step ? (
-                "Choose a request below."
-              ) : step.kind === "pay" ? (
-                <>
-                  pay{" "}
-                  <strong className="num">
-                    {money(step.payment.amount)} USDT
-                  </strong>{" "}
-                  to{" "}
-                  <span className="hex">
-                    {step.payment.denied ? dead : vendor}
-                  </span>{" "}
-                  for {step.payment.category}
-                </>
-              ) : step.kind === "lapse" ? (
-                "Two hours pass with no check-in."
-              ) : (
-                "The agent checks in."
-              )}
-            </p>
-          </div>
-          <div className="sim-verdict-area" aria-live="polite">
-            {step?.kind === "pay" &&
-              (!current?.done ? (
-                <p className="muted">
-                  Checking{" "}
-                  {current?.checking ? `§${current.checking}` : "the mandate"}…
-                </p>
-              ) : (
-                <>
-                  <p
-                    className={`sim-verdict ${current.code ? "is-refuse" : "is-allow"}`}
-                  >
-                    {current.code ? "Refused" : "Allowed"}
-                  </p>
-                  <p className="sim-cite">
-                    {current.code ? (
-                      <>
-                        §{current.section}: {reason(current.code).text}.{" "}
-                        <span className="code">
-                          {reason(current.code).code}
-                        </span>
-                      </>
-                    ) : (
-                      "Within the example rules. A simulated receipt is recorded."
-                    )}
-                  </p>
-                </>
-              ))}
-            {step && step.kind !== "pay" && current?.done && (
-              <p className="sim-note">
-                {step.kind === "lapse"
-                  ? "§13 now refuses this agent until it checks in."
-                  : "§13 is met again; other rules still apply."}
-              </p>
-            )}
-          </div>
-        </div>
         <div className="sim-col sim-receipts">
           <p className="sim-col-title">Simulated receipts</p>
           {!receipts.length ? (
@@ -364,38 +455,7 @@ export function Simulator() {
             </ol>
           )}
         </div>
-        <div className="sim-controls">
-          <div className="sim-group" role="group" aria-label="Ask to pay">
-            <span className="sim-group-label">Ask to pay</span>
-            {payments.map((p) => (
-              <button key={p.label} className="chip" onClick={() => enqueue(p)}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <div className="sim-group" role="group" aria-label="Time">
-            <span className="sim-group-label">Time</span>
-            <button
-              className="chip"
-              onClick={() =>
-                enqueue({ kind: "lapse", label: "Two hours pass" })
-              }
-            >
-              Two hours pass
-            </button>
-            <button
-              className="chip"
-              onClick={() =>
-                enqueue({ kind: "checkin", label: "The agent checks in" })
-              }
-            >
-              The agent checks in
-            </button>
-          </div>
-          <button className="chip chip-quiet sim-reset" onClick={reset}>
-            Start over
-          </button>
-        </div>
+
       </div>
     </section>
   );

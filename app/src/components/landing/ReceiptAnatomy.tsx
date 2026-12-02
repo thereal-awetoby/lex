@@ -78,13 +78,10 @@ export function ReceiptAnatomy({
           <div
             key={p.id}
             className={`part${active === p.id ? " is-active" : ""}`}
-            tabIndex={0}
             onMouseEnter={() => setActive(p.id)}
             onMouseLeave={() => setActive(undefined)}
-            onFocus={() => setActive(p.id)}
-            onBlur={() => setActive(undefined)}
           >
-            <dt>{p.title}</dt>
+            <dt><button type="button" className="part-button" onFocus={() => setActive(p.id)} onBlur={() => setActive(undefined)} onClick={() => setActive(p.id)}>{p.title}</button></dt>
             <dd>{p.text}</dd>
           </div>
         ))}
