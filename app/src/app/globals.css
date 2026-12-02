@@ -1442,7 +1442,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 
 /* Compact phone navigation keeps the network and destinations easy to find. */
-.mobile-nav-toggle { display: none; }
+.mobile-nav-toggle, .mobile-network-context { display: none; }
 @media (max-width: 640px) {
   .site-header, .site-header.no-actions, .site-header:not(.no-actions) {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1456,14 +1456,16 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .wordmark-sub { display: none; }
   .wordmark-name { font-size: 27px; }
   .mobile-nav-toggle { grid-area: toggle; display: flex; align-items: center; gap: 8px; }
-  .mobile-network { padding: 4px 8px; border-radius: 999px; background: var(--wash); color: var(--exception); font-size: 12px; font-weight: 600; }
-  .menu-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 11px; border: 1px solid var(--rule-strong); border-radius: 7px; font-size: 14px; font-weight: 600; }
-  .menu-button:hover { background: var(--wash); }
-  .menu-icon { font-size: 18px; line-height: 1; }
+  .menu-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 2px 0 12px; color: var(--ink); font-size: 14px; font-weight: 600; }
+  .menu-button:hover { color: var(--graphite); }
+  .menu-icon { display: block; width: 22px; height: 22px; flex: none; }
   .site-header .site-nav { display: none; align-items: stretch; justify-content: start; gap: 0; padding: 6px 0 0; border-top: 1px solid var(--rule); }
   .site-header .site-nav.is-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-header .site-nav > a { padding: 11px 4px; white-space: normal; }
   .site-header .site-nav .net-tag { align-self: center; justify-self: start; margin: 4px; }
+  .site-header .site-nav > span.net-tag { display: none; }
+  .site-header .mobile-network-context { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; padding: 12px 4px 2px; border-top: 1px solid var(--rule); color: var(--graphite); font-size: 13px; }
+  .mobile-network-context span { color: var(--ink); font-weight: 600; }
   .site-header .site-nav .net-switch { align-self: center; justify-self: start; }
   .site-actions { justify-self: start; }
   .page { padding-top: 12px; padding-bottom: 72px; }
@@ -1505,6 +1507,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .sim-footer { font-size: 12px; }
   .anatomy-card { padding: 22px; }
   .parts { margin-top: 22px; }
-  .parts-controls { gap: 6px; }
-  .part-button { padding: 8px 10px; }
+  .parts-controls { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .part-button { grid-column: span 2; min-width: 0; padding: 8px 4px; font-size: 13px; white-space: nowrap; }
+  .part-button:nth-last-child(-n + 2) { grid-column: span 3; }
 }
